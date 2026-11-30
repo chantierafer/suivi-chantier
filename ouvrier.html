@@ -121,7 +121,11 @@ const chCol=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))>>>0;
 // « Chantier chantier Paris 75005 » -> « Chantier Paris 75005 » ; nom court pour les cases
 const propre=n=>String(n||"Chantier").replace(/^(chantier\s+)+/i,"Chantier ");
 // tâches écrites par AFER dans le planning : une par ligne
-const taches=m=>String(m||"").split("\n").map(t=>t.replace(/^\s*[-•*]\s*/,"").trim()).filter(Boolean);
+const HRX=/^(\d{1,2})\s*[h:]\s*(\d{2})?\s*(?:-|–|à)\s*(\d{1,2})\s*[h:]\s*(\d{2})?\s*(?:[·:-]\s*)?(.*)$/i;
+const hDe=t=>{const x=t.match(HRX);return x?+x[1]*60+(+(x[2]||0)):1e4};
+// tâches : celles avec un horaire (« 8h00-10h30 Dépose ») d'abord, dans l'ordre de la journée, puis les autres
+const taches=m=>String(m||"").split("\n").map(t=>t.replace(/^\s*[-•*]\s*/,"").trim()).filter(Boolean).map((t,i)=>[t,i]).sort((a,b)=>hDe(a[0])-hDe(b[0])||a[1]-b[1]).map(x=>x[0]);
+const tacheH=t=>{const x=t.match(HRX);if(!x)return esc(t);const f=(h,m)=>h+"h"+(m||"00");return `<b class="hr">${f(x[1],x[2])} à ${f(x[3],x[4])}</b> ${esc(x[5])}`};
 const court=n=>propre(n).replace(/^Chantier\s+/i,"").replace(/\s+\d{5}$/,"")||"Chantier";
 const jeton=new URLSearchParams(location.search).get("o")||"";
 let D=null,choix=null,vers=null,V=null;
@@ -157,7 +161,7 @@ function afficher(){
     const btn=c.sdb?(c.k?`<a class="btn" href="index.html?k=${encodeURIComponent(c.k)}">Ouvrir le chantier (photos)</a>`:`<span class="note">Accès photo en préparation : réessaie dans une minute.</span>`):"";
     det=`<div class="det" style="--cc:${c.cc}"><span class="k">${esc(flong(choix.d))} · ${choix.c?CRN[choix.c]:"journée"}</span><b>${esc(c.nom)}</b>${adr?`<span class="addr">${esc(adr)}</span>`:""}
       ${c.ideal||c.limite?`<div class="chips">${c.ideal?`<span class="pill o">Idéal ${esc(fcourt(c.ideal))}</span>`:""}${c.limite?`<span class="pill r">Limite ${esc(fcourt(c.limite))}</span>`:""}</div>`:""}
-      ${taches(choix.m).length?`<div class="taches"><span class="k">Tes tâches</span><ul>${taches(choix.m).map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`:`<span class="note">Pas de tâche écrite pour ce créneau.</span>`}${btn}</div>`}
+      ${taches(choix.m).length?`<div class="taches"><span class="k">Tes tâches</span><ul>${taches(choix.m).map(t=>`<li>${tacheH(t)}</li>`).join("")}</ul></div>`:`<span class="note">Pas de tâche écrite pour ce créneau.</span>`}${btn}</div>`}
   else det=`<div class="box"><b>Rien de prévu pour toi</b><span class="note">AFER n'a encore rien placé dans les prochaines semaines. La page se met à jour toute seule.</span></div>`;
   $m.innerHTML=`${V?`<button class="btn" type="button" data-dep>+ Dépense véhicule (plein, péage, parking)</button>`:""}<div class="wknav"><span class="lab" id="per"></span><button class="mini" data-auj type="button">Aujourd'hui</button></div>
     <div class="defile">${g}</div>${key}${leg}${det}${mesDeps()}<button class="btn ghost" id="rf" type="button">Actualiser</button>`;
