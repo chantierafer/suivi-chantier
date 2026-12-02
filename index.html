@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap">
 <style>
 /* Layout : en-tête chantier + rôle, onglets Mission / Suivi / Devis / PV / Documents / Matériel / BPU / SAV. Téléphone d'abord, gros boutons.
-   V8 : l'onglet Devis est l'appli de devis AFER (bibliothèque, aperçu A4, PDF), partagée avec DOMetVIE qui valide ligne par ligne.
+   V8 : l'onglet Devis est l'appli de devis AFER (bibliothèque, aperçu A4, PDF), partagée avec DOMetVIE en lecture.
+   V21 (02/12/2026) : plus de validation DOMetVIE ligne par ligne (AFER envoie lui-même le devis puis la facture) ; chaque prestation du devis crée sa case photos (une ou plusieurs, sans avant/après) dans le Suivi, supprimable depuis le Suivi.
    V9 : documents multiples, mission lue dans les documents, nom de l'espace, refus DOMetVIE, BPU provisoire, copie OneDrive. */
 :root{
   --turq:#2FBFBF; --turq-ink:#178C8C; --anth:#2E3238; --vert:#A8D40A;
@@ -878,7 +879,7 @@ function versGestion(){try{if(window.top!==window.self)return false;const q=new 
 
               <section class="panel" aria-labelledby="hLines">
                 <div class="panel-head"><h2 id="hLines">Prestations</h2><span class="muted" id="lineCount"></span></div>
-                <p class="hint" style="margin:0 0 10px">Chaque ligne ajoutée ou modifiée passe en orange jusqu’à la validation de DOMetVIE, puis en vert. Une ligne cochée « Photos avant/après » crée la case photo chez le technicien.</p>
+                <p class="hint" style="margin:0 0 10px">Chaque prestation ajoutée crée sa case photos dans l’onglet Suivi (travaux supplémentaires) ; la retirer du devis la retire du Suivi.</p>
                 <div class="empty" id="emptyState">
                   <h3>Par quel corps de métier on commence ?</h3>
                   <p>Choisis un métier, puis une famille, puis la prestation. Tu peux aussi chercher directement.</p>
@@ -931,12 +932,12 @@ function versGestion(){try{if(window.top!==window.self)return false;const q=new 
         </div>
       </div>
 
-      <!-- DOMetVIE : lecture du devis et validation ligne par ligne -->
+      <!-- DOMetVIE : lecture du devis (sans validation depuis le 02/12) -->
       <div class="dvread" id="dvRead" data-roles="domevie">
         <section class="panel">
           <div class="panel-head"><h2>Devis <span class="mono" id="rdNum"></span></h2><span class="pill" id="rdStat"></span></div>
           <p class="hint" style="margin:-6px 0 6px" id="rdMeta"></p>
-          <p class="hint" style="margin:0 0 10px">Chaque prestation ajoutée par AFER apparaît en orange. Vérifiez les photos avant/après, puis validez (la ligne passe au vert) ou refusez-la avec un motif : AFER est prévenu.</p>
+          <p class="hint" style="margin:0 0 10px">Devis tenu par AFER, en lecture. Les photos de chaque prestation sont dans l’onglet Suivi.</p>
           <div class="rlines" id="rdLines"></div>
           <div class="rtots" id="rdTots"></div>
           <div class="addbar">
@@ -1729,8 +1730,10 @@ const curIdx=()=>{const S=STEPS();for(let i=0;i<S.length;i++)if(prog(S[i])<1)ret
 const photoCount=()=>Object.values(photos).reduce((a,L)=>a+L.length,0);
 const fmtPct=p=>p>=100?"100":(Math.round(p*10)/10).toString().replace(".",",");
 const startAt=()=>{const L=list("materiel");return L.length?L[0].at:null};
-const extras=()=>devis.filter(l=>l.kind!=="titre"&&!l.base&&l.ph!==false&&l.st!=="ref");
-const extraDone=l=>list("x:"+l.id+":av").length>0&&list("x:"+l.id+":ap").length>0;
+const extras=()=>devis.filter(l=>l.kind!=="titre"&&!l.base&&l.st!=="ref"); // 02/12 : chaque prestation du devis = une case photos (les lignes « ref » viennent de l'ancienne validation)
+// 02/12 : plus d'avant/après, une seule zone de photos par travail en plus (clé x:<ligne>:ph) ; les anciennes photos avant/après restent affichées
+const xPh=l=>"x:"+l.id+":ph",extraN=l=>list(xPh(l)).length+list("x:"+l.id+":av").length+list("x:"+l.id+":ap").length;
+const extraDone=l=>extraN(l)>0;
 
 /* ===== Rôles : AFER (tout), Technicien, DOMetVIE ===== */
 const TABS={afer:["mission","suivi","devis","pv","docs","frais","bpu","sav","journal"],tech:["mission","suivi","pv","docs","frais"],domevie:["suivi","devis","pv","docs"]};
@@ -1742,7 +1745,7 @@ const ESPACE={afer:["Espace principal",'<path d="M3 10.5 12 3l9 7.5"/><path d="M
 function paintEspace(){const e=document.getElementById("espace"),x=ESPACE[role];if(!e||!x)return;e.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x[1]}</svg>${x[0]}`;e.hidden=false}
 function setRole(r){role=r;GS.set("role",r);paintEspace();document.querySelectorAll(".roles button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.role===r));document.querySelectorAll("nav.tabs button").forEach(b=>b.hidden=!TABS[r].includes(b.dataset.tab));const cur=GS.get("tab","mission");setTab(TABS[r].includes(cur)?cur:TABS[r][0]);renderAll();setupPV()}
 document.querySelectorAll(".roles button").forEach(b=>b.onclick=()=>setRole(b.dataset.role));
-function setTab(t){if(!TABS[role].includes(t))t=TABS[role][0];document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));Object.values(TABS.afer).forEach(x=>document.getElementById("tab-"+x).hidden=x!==t);GS.set("tab",t);if(t==="pv")sizePad();if(t==="devis")renderDevis()}
+function setTab(t){if(!TABS[role].includes(t))t=TABS[role][0];document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));Object.values(TABS.afer).forEach(x=>document.getElementById("tab-"+x).hidden=x!==t);GS.set("tab",t);if(t==="pv")sizePad();if(t==="devis")renderDevis();if(t==="suivi")renderSuivi()/* 02/12 : une prestation ajoutée au devis apparaît tout de suite dans le Suivi */}
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function paintRoles(){document.querySelectorAll("[data-roles]").forEach(e=>e.hidden=!e.dataset.roles.split(" ").includes(role))}
 
@@ -1841,7 +1844,7 @@ function addPhoto(key,d){
   const n=list(key).length,s=ALL_STEPS.find(x=>x.id===key);
   if(key==="materiel"){if(n===1){notify(["afer","domevie"],"Matériel réceptionné : début du chantier","suivi");toast("Chantier démarré")}else toast("Photo ajoutée")}
   else if(key==="reserves"){const prev=list(key)[n-2];toast("Photo de réserve ajoutée");if(!prev||Date.now()-Date.parse(prev.at)>2*3600e3)notify(["afer","domevie"],"Réserves levées : photos ajoutées","suivi")}
-  else if(key.startsWith("x:")){const l=devis.find(x=>"x:"+x.id===key.slice(0,key.lastIndexOf(":")));toast("Photo ajoutée");if(l&&extraDone(l))notify(["afer","domevie"],"Photos avant/après prises : "+l.designation,"suivi")}
+  else if(key.startsWith("x:")){const l=devis.find(x=>"x:"+x.id===key.slice(0,key.lastIndexOf(":")));toast("Photo ajoutée");if(l&&extraN(l)===1)notify(["afer","domevie"],"Photo du travail en plus : "+l.designation,"suivi")}
   else{open=key;save("open",open);const gain=globalPct()-before;if(s&&n===MIN){toast("Étape validée");const S=STEPS();notify(["afer","domevie"],"Étape "+(S.indexOf(s)+1)+"/"+S.length+" validée : "+s.t+" · "+Math.round(globalPct())+" %","suivi")}else if(gain>0)toast("+"+fmtPct(gain)+" %");else toast("Photo ajoutée")}
   renderAll()}
 function removePhoto(key,j){const L=list(key).slice(),[ph]=L.splice(j,1);delImg(ph.id);photos[key]=L;save("photos",photos);renderAll()}
@@ -1879,7 +1882,7 @@ function renderSuivi(){
   const nx=document.getElementById("next"),cs=S[ci],n=list(cs.id).length,rec=list("materiel").length,todoX=extras().find(l=>!extraDone(l));
   if(!rec){nx.innerHTML=ed?`<div><div class="k">Prochaine photo · avant de commencer</div><div class="v">Le matériel reçu, déballé et visible</div><div class="s">Cette photo marque le début du chantier</div></div><div class="nxb"><button class="btn" data-shoot="materiel">${CAM}Photo</button><button class="btn gal" data-gal="materiel">${GAL}Galerie</button></div>`:`<div><div class="k">En attente</div><div class="v">Réception du matériel</div><div class="s">Le chantier démarre à la première photo du matériel</div></div>`}
   else if(globalPct()<100){nx.innerHTML=ed?`<div><div class="k">Prochaine photo · étape ${ci+1}</div><div class="v">${cs.shots[Math.min(n,MIN-1)]}</div><div class="s">${cs.t} · ${n} / ${MIN} photos</div></div><div class="nxb"><button class="btn" data-shoot="${cs.id}">${CAM}Photo</button><button class="btn gal" data-gal="${cs.id}">${GAL}Galerie</button></div>`:`<div><div class="k">En cours</div><div class="v">${cs.t}</div><div class="s">Étape ${ci+1} sur ${S.length}</div></div>`}
-  else if(todoX){const side=list("x:"+todoX.id+":av").length?"ap":"av";nx.innerHTML=`<div><div class="k">Travaux supplémentaires</div><div class="v">${esc(todoX.designation)}</div><div class="s">Photo ${side==="av"?"avant":"après"} à prendre</div></div>`+(ed?`<div class="nxb"><button class="btn" data-shoot="x:${todoX.id}:${side}">${CAM}Photo</button><button class="btn gal" data-gal="x:${todoX.id}:${side}">${GAL}Galerie</button></div>`:"")}
+  else if(todoX){const k=xPh(todoX);nx.innerHTML=`<div><div class="k">Travaux supplémentaires</div><div class="v">${esc(todoX.designation)}</div><div class="s">Photo à prendre (une ou plusieurs)</div></div>`+(ed?`<div class="nxb"><button class="btn" data-shoot="${k}">${CAM}Photo</button><button class="btn gal" data-gal="${k}">${GAL}Galerie</button></div>`:"")}
   else{nx.innerHTML=`<div><div class="k">Chantier</div><div class="v">Toutes les photos sont prises</div><div class="s">${pv?"PV signé.":"Il reste à faire signer le PV de réception."}</div></div>`+(ed&&!pv?`<button class="btn" data-go2="pv">PV</button>`:"")}
   nx.querySelectorAll("[data-shoot]").forEach(b=>b.onclick=()=>pick(b.dataset.shoot));nx.querySelectorAll("[data-gal]").forEach(b=>b.onclick=()=>pickGal(b.dataset.gal));
   nx.querySelectorAll("[data-go2]").forEach(b=>b.onclick=()=>setTab("pv"));
@@ -1908,9 +1911,12 @@ function renderSuivi(){
   // 3. travaux supplémentaires (synchronisés avec le devis)
   const xe=document.getElementById("extras");xe.innerHTML="";
   if(role!=="domevie")reqs.filter(r=>r.st==="new").forEach(r=>{const d=document.createElement("div");d.className="box req";d.innerHTML=`<div class="row" style="justify-content:space-between"><h3>${esc(r.lib)}</h3><span class="pill">Demande envoyée à AFER</span></div>${r.note?`<p class="sub" style="margin:0">${esc(r.note)}</p>`:""}${role==="afer"?`<div class="row">${delBtn("req",r.id)}</div>`:""}`;const db=d.querySelector("[data-delreq]");if(db)db.onclick=()=>delReq(r.id);xe.appendChild(d)});
-  extras().forEach(l=>{const d=document.createElement("div");d.className="box "+(l.st==="val"?"val":"att");
-    d.innerHTML=`<div class="row" style="justify-content:space-between"><h3>${esc(l.designation)} <span class="sub">· ${String(l.qty).replace(".",",")} ${esc(l.unit)}</span></h3><span class="pill ${l.st==="val"?"val":"att"}">${l.st==="val"?"Validé par DOMetVIE":"En attente de validation DOMetVIE"}</span></div><div class="duo"><div><h4>Avant</h4></div><div><h4>Après</h4></div></div>`;
-    const c=d.querySelectorAll(".duo>div");c[0].appendChild(grid("x:"+l.id+":av",l.designation+" · avant",["Photo avant : la contrainte"]));c[1].appendChild(grid("x:"+l.id+":ap",l.designation+" · après",["Photo après : réglé"]));xe.appendChild(d)});
+  extras().forEach(l=>{const d=document.createElement("div"),n=extraN(l);d.className="box"+(n?" val":"");
+    d.innerHTML=`<div class="row" style="justify-content:space-between"><h3>${esc(l.designation)} <span class="sub">· ${String(l.qty).replace(".",",")} ${esc(l.unit)}</span></h3><span class="pill ${n?"val":"att"}">${n?n+" photo"+(n>1?"s":""):"Photos à prendre"}</span></div>`;
+    d.appendChild(grid(xPh(l),l.designation,["Photo du travail"]));
+    [["av","Anciennes photos avant"],["ap","Anciennes photos après"]].forEach(([sd,t])=>{if(list("x:"+l.id+":"+sd).length){const h=document.createElement("h4");h.textContent=t;d.appendChild(h);d.appendChild(grid("x:"+l.id+":"+sd,l.designation+" · "+(sd==="av"?"avant":"après"),[]))}});
+    if(role==="afer"){const r=document.createElement("div");r.className="row";r.innerHTML=`<button class="mini" data-delx style="color:var(--bad)">Supprimer ce travail (retiré du devis)</button>`;r.querySelector("[data-delx]").onclick=()=>delAsk("« "+l.designation+" » du devis et du suivi",()=>{DV.removeLine(l.id)});d.appendChild(r)}
+    xe.appendChild(d)});
   if(!xe.children.length)xe.innerHTML='<p class="empty">Aucun travail supplémentaire pour l\'instant.</p>';
   // 4. réserves levées (17/11)
   const rv=document.getElementById("reserves"),nr=list("reserves").length;rv.innerHTML="";const rvb=document.createElement("div");rvb.className="box"+(nr?" val":"");
@@ -1953,7 +1959,7 @@ function openPb(step){let photo=null;const st=step&&ALL_STEPS.find(x=>x.id===ste
 
 /* ===== Travaux en plus : demande du technicien, ou ajout direct par AFER ===== */
 function openExtra(step){let photo=null;const afer=role==="afer";if(!step){const S=STEPS(),i=curIdx();step=(S[i]||{}).id||null}
-  sheet(`<h2>${afer?"Ajouter une prestation":"Travaux en plus"}${step&&ALL_STEPS.find(x=>x.id===step)?" · "+esc(ALL_STEPS.find(x=>x.id===step).t):""}</h2><div class="form"><label>${afer?"Prestation du BPU":"Contrainte constatée"}<select id="x-sel">${bpuOptions(afer,null,step)}</select></label><label id="x-freew" hidden>Décrire la prestation<input id="x-free"></label>${afer?`<label>Quantité<input id="x-q" type="number" min="0" step="0.5" value="1" inputmode="decimal"></label>`:`<label>Ce que vous constatez<textarea id="x-note" placeholder="ex. sol pourri sous la baignoire, évacuation à déplacer…"></textarea></label>${SHOT(CAM+" Photo avant (conseillée)")}`}</div><p class="sub" style="margin:0">${afer?"La ligne s'ajoute au devis en orange, DOMetVIE la valide, et la case photo avant/après apparaît chez le technicien.":"AFER reçoit la demande et l'ajoute au devis. La case photo avant/après apparaîtra ensuite ici."}</p><div class="row"><button class="btn sec" data-close>Annuler</button><button class="btn" id="x-send">${afer?"Ajouter au devis":"Envoyer à AFER"}</button></div>`,
+  sheet(`<h2>${afer?"Ajouter une prestation":"Travaux en plus"}${step&&ALL_STEPS.find(x=>x.id===step)?" · "+esc(ALL_STEPS.find(x=>x.id===step).t):""}</h2><div class="form"><label>${afer?"Prestation du BPU":"Contrainte constatée"}<select id="x-sel">${bpuOptions(afer,null,step)}</select></label><label id="x-freew" hidden>Décrire la prestation<input id="x-free"></label>${afer?`<label>Quantité<input id="x-q" type="number" min="0" step="0.5" value="1" inputmode="decimal"></label>`:`<label>Ce que vous constatez<textarea id="x-note" placeholder="ex. sol pourri sous la baignoire, évacuation à déplacer…"></textarea></label>${SHOT(CAM+" Photo avant (conseillée)")}`}</div><p class="sub" style="margin:0">${afer?"La ligne s'ajoute au devis et sa case photos apparaît dans les travaux supplémentaires.":"AFER reçoit la demande et l'ajoute au devis. La case photos apparaîtra ensuite ici."}</p><div class="row"><button class="btn sec" data-close>Annuler</button><button class="btn" id="x-send">${afer?"Ajouter au devis":"Envoyer à AFER"}</button></div>`,
   el=>{const sel=el.querySelector("#x-sel"),fw=el.querySelector("#x-freew");sel.onchange=()=>fw.hidden=sel.value!=="autre";if(!afer)shotField(el,k=>photo=k);
     el.querySelector("#x-send").onclick=()=>{const v=sel.value,free=el.querySelector("#x-free").value.trim();if(v==="autre"&&!free){el.querySelector("#x-free").focus();return}
       const lib=v==="autre"?free:bpu.find(b=>b.id===v).lib;
@@ -2124,8 +2130,7 @@ function renderSAV(){
   const X=extras(),chk=[
     ["Matériel réceptionné en photo",list("materiel").length>0],
     ["Toutes les étapes photographiées",globalPct()>=100],
-    ["Travaux supplémentaires validés par DOMetVIE",devis.every(l=>l.st==="val"||l.st==="ref")],
-    ["Photos avant/après de chaque travail en plus",X.every(extraDone)],
+    ["Photos de chaque travail en plus",X.every(extraDone)],
     ["PV de réception signé par le client",!!pv],
     ["Aucun problème en cours",!pbs.some(p=>p.st!=="done")]];
   document.getElementById("closecheck").innerHTML=chk.map(([t,ok])=>`<li><span class="${ok?"y":"x"}">${ok?"✓":"!"}</span><span>${t}</span></li>`).join("");
@@ -2235,7 +2240,7 @@ function renderTree(){
   const S=STEPS(),nom=odNom(CH.fiche,false)||((startAt()||CH.fiche.created||"AAAA-MM-JJ").slice(0,10)+"_"+(CH.ville||"(ville à venir)"));
   let t=`${OD&&OD.h?OD.h.name:"Suivi Chantier SDB"}/\n└─ ${nom}/\n   ├─ 01_Documents/  ${(()=>{const n=docs.length+(CH.fiche.docsRecus||[]).length;return n?"("+n+" fichier"+(n>1?"s":"")+")":""})()}\n   ├─ 02_Photos/\n   │  ├─ 00_Réception matériel/  ${list("materiel").length?"("+list("materiel").length+")":""}\n`;
   S.forEach((s,i)=>{const n=String(i+1).padStart(2,"0"),c=list(s.id).length;t+=`   │  ${i===S.length-1?"└":"├"}─ ${n}_${s.t}/  ${c?"("+c+")":""}\n`});
-  t+=`   ├─ 03_Travaux supplémentaires/  ${extras().length?"("+extras().length+" × avant/après)":""}\n   ├─ 04_Devis/\n   ├─ 05_PV de réception/  ${pv?"(PV signé)":""}\n   ├─ 06_Bons de livraison/  ${bls.length?"("+bls.length+")":""}\n   ├─ 07_Factures et dépenses/  ${frais.length?"("+frais.length+")":""}\n   ├─ 08_SAV/  ${sav.length?"("+sav.length+")":""}\n   └─ 09_Problèmes signalés/  ${pbs.filter(p=>p.photo).length?"("+pbs.filter(p=>p.photo).length+")":""}`;
+  t+=`   ├─ 03_Travaux supplémentaires/  ${extras().length?"("+extras().length+" travaux)":""}\n   ├─ 04_Devis/\n   ├─ 05_PV de réception/  ${pv?"(PV signé)":""}\n   ├─ 06_Bons de livraison/  ${bls.length?"("+bls.length+")":""}\n   ├─ 07_Factures et dépenses/  ${frais.length?"("+frais.length+")":""}\n   ├─ 08_SAV/  ${sav.length?"("+sav.length+")":""}\n   └─ 09_Problèmes signalés/  ${pbs.filter(p=>p.photo).length?"("+pbs.filter(p=>p.photo).length+")":""}`;
   document.getElementById("tree").textContent=t;
 }
 
@@ -2836,7 +2841,7 @@ function odPlan(c){
   const ph=(slot,path,lab)=>(P[slot]||[]).forEach(p=>T.push({k:"ph:"+p.id,path,name:odSafe(odStamp(p.at)+(lab?" "+lab:"")+" "+String(p.id).slice(-4)),img:p.id}));
   ph("materiel",["02_Photos","00_Réception matériel"]);ph("reserves",["04_Réserves levées"]);
   S.forEach((s,i)=>ph(s.id,["02_Photos",String(i+1).padStart(2,"0")+"_"+odSafe(s.t)]));
-  (peek(ch,"devis",[])||[]).filter(l=>l.kind!=="titre"&&!l.base).forEach(l=>{const p=["03_Travaux supplémentaires",odSafe(l.designation||"Travaux")+" "+String(l.id).slice(-4)];ph("x:"+l.id+":av",p,"avant");ph("x:"+l.id+":ap",p,"après")});
+  (peek(ch,"devis",[])||[]).filter(l=>l.kind!=="titre"&&!l.base).forEach(l=>{const p=["03_Travaux supplémentaires",odSafe(l.designation||"Travaux")+" "+String(l.id).slice(-4)];ph("x:"+l.id+":ph",p,"photo");ph("x:"+l.id+":av",p,"avant");ph("x:"+l.id+":ap",p,"après")});
   const used=new Set();
   (peek(ch,"docs",[])||[]).slice().sort((a,b)=>String(a.at).localeCompare(String(b.at))).forEach(d=>{let n=odSafe(d.name);
     if(used.has(n.toLowerCase())){const i=n.lastIndexOf(".");n=i>0?n.slice(0,i)+" ("+String(d.id).slice(-4)+")"+n.slice(i):n+" ("+String(d.id).slice(-4)+")"}
@@ -2905,8 +2910,8 @@ function odPaint(){const b=document.getElementById("odbox"),a=document.getElemen
 
 /* ===== Devis partagé AFER / DOMetVIE : l'appli de devis AFER intégrée =====
    Même éditeur que l'appli de devis (bibliothèque, aperçu A4, PDF), branché sur le chantier ouvert.
-   Une ligne = un élément « devis » (orange tant que DOMetVIE ne l'a pas validée), l'en-tête = « devisinfo ».
-   AFER modifie tout ; DOMetVIE lit et valide ligne par ligne ; le technicien n'a pas l'onglet.
+   Une ligne = un élément « devis », l'en-tête = « devisinfo ».
+   AFER modifie tout ; DOMetVIE lit (plus de validation depuis le 02/12) ; le technicien n'a pas l'onglet.
    Bibliothèque de prix, réglages société et signature : sur l'appareil en démo, dans la base (AFER) en ligne. */
 const DV = (() => {
 'use strict';
@@ -3050,10 +3055,10 @@ function bindD() {
   Object.defineProperty(D, 'lines', { get: () => devis, set: v => { devis.splice(0, devis.length, ...v); }, enumerable: false, configurable: true });
 }
 function lineFromCat(r, qty = 1) {
-  return { id: uid(), kind: 'article', code: r.code, bpu: r.bpu || null, lot: r.lot, designation: r.des, detail: r.desc || '', qty, unit: r.unit, pu: r.pu, puCat: r.pu, cat: r.cat || 'C', tvaMode: 'auto', tva: 0.2, st: 'att', valAt: null, at: iso(), ph: true };
+  return { id: uid(), kind: 'article', code: r.code, bpu: r.bpu || null, lot: r.lot, designation: r.des, detail: r.desc || '', qty, unit: r.unit, pu: r.pu, puCat: r.pu, cat: r.cat || 'C', tvaMode: 'auto', tva: 0.2, at: iso(), ph: true };
 }
 function freeLine(lot, lib = '') {
-  return { id: uid(), kind: 'article', code: null, bpu: null, lot, designation: lib, detail: '', qty: 1, unit: 'u', pu: 0, puCat: null, cat: 'C', tvaMode: 'auto', tva: 0.2, st: 'att', valAt: null, at: iso(), ph: true };
+  return { id: uid(), kind: 'article', code: null, bpu: null, lot, designation: lib, detail: '', qty: 1, unit: 'u', pu: 0, puCat: null, cat: 'C', tvaMode: 'auto', tva: 0.2, at: iso(), ph: true };
 }
 function baseLine() {
   const b = (bpu || []).find(x => x.id === 'base'), pu = b && b.pu != null && b.pu !== '' ? Number(b.pu) : 1200;
@@ -3079,9 +3084,9 @@ const DX = () => ({ ...D, lines: D.lines.filter(l => l.st !== 'ref') });
 function totals() { return Engine.computeTotals(DX(), rateOf); }
 const isArt = l => l.kind !== 'titre';
 const labelOf = l => l.designation || 'Ligne sans désignation';
-const statHTML = l => !isArt(l) ? '' : l.base && l.st === 'val' ? '<span class="dvst val">Forfait de base</span>'
-  : l.st === 'ref' ? `<span class="dvst ref">Refusé par DOMetVIE${l.valAt ? ' le ' + esc(fd(l.valAt)) : ''} · hors total</span>`
-  : l.st === 'val' ? `<span class="dvst val">${svgI(UI.check)}Validé par DOMetVIE${l.valAt ? ' le ' + esc(fd(l.valAt)) : ''}</span>` : '<span class="dvst att">En attente de validation DOMetVIE</span>';
+// 02/12 : plus de validation DOMetVIE ; seule une ligne refusée avant cette date reste signalée, hors total (AFER la supprime ou la garde)
+const statHTML = l => !isArt(l) ? '' : l.base ? '<span class="dvst val">Forfait de base</span>'
+  : l.st === 'ref' ? `<span class="dvst ref">Refusée par DOMetVIE avant le 02/12 · hors total</span>` : '';
 
 /* ---------- enregistrement : chaque modification part tout de suite dans le chantier (et la base) ---------- */
 const DS = {
@@ -3114,14 +3119,14 @@ function renderSaveState() {
   if (!savedAt) { el.textContent = ''; return; }
   const t = new Date(savedAt); el.textContent = `Enregistré à ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
 }
-// une ligne déjà validée qui change repasse en orange ; DOMetVIE est prévenu
+// 02/12 : modifier une ligne ne la remet plus « en attente » ; une ancienne ligne refusée qui est modifiée revient dans le devis
 function touch(l) {
-  if (!isArt(l) || (l.st !== 'val' && l.st !== 'ref')) return;
-  l.st = 'att'; l.valAt = null; note('mod', l.id); refreshStat(l);
+  if (!isArt(l) || l.st !== 'ref') return;
+  delete l.st; delete l.valAt; refreshStat(l);
 }
 function refreshStat(l) {
   const row = $(`#lines [data-id="${l.id}"]`); if (!row) return;
-  row.classList.toggle('val', l.st === 'val'); row.classList.toggle('ref', l.st === 'ref'); row.classList.toggle('att', l.st !== 'val' && l.st !== 'ref');
+  row.classList.toggle('ref', l.st === 'ref');
   const s = row.querySelector('.lstat .dvst'); if (s) s.outerHTML = statHTML(l);
 }
 /* Prévenir DOMetVIE et le technicien : regroupé pour ne pas envoyer une alerte par frappe */
@@ -3132,12 +3137,10 @@ function flushNotes() {
   const get = id => devis.find(x => x.id === id);
   const add = [...NQ.add].map(get).filter(l => l && isArt(l));
   const mod = [...NQ.mod].filter(id => !NQ.add.has(id)).map(get).filter(Boolean);
-  const ph = add.filter(l => !l.base && l.ph !== false);
+  const ph = add.filter(l => !l.base);
   const say = (L, one, many) => L.length === 1 ? one + ' : ' + L[0] : L.length + ' ' + many;
-  if (add.length) notify(['domevie'], say(add.map(labelOf), 'Nouvelle ligne au devis à valider', 'nouvelles lignes au devis à valider'), 'devis');
-  if (ph.length) notify(['tech'], say(ph.map(labelOf), 'Nouvelle case photo avant/après', 'nouvelles cases photo avant/après'), 'suivi');
-  if (mod.length) notify(['domevie'], say(mod.map(labelOf), 'Ligne modifiée, à revalider', 'lignes modifiées, à revalider'), 'devis');
-  if (NQ.del.length) notify(['domevie'], say(NQ.del, 'Ligne retirée du devis', 'lignes retirées du devis'), 'devis');
+  if (ph.length) notify(['tech'], say(ph.map(labelOf), 'Nouvelle case photo (travaux en plus)', 'nouvelles cases photo (travaux en plus)'), 'suivi');
+  // 02/12 : DOMetVIE n'est plus prévenu des lignes du devis (AFER lui envoie le devis lui-même)
   NQ.add.clear(); NQ.mod.clear(); NQ.del = [];
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && nqT) flushNotes(); });
@@ -3170,12 +3173,12 @@ function renderTotals() {
 }
 // bandeau de l'onglet et ligne « Devis » de l'onglet Documents
 function paintState() {
-  const all = devis.filter(isArt), arts = all.filter(l => l.st !== 'ref'), att = arts.filter(l => l.st !== 'val'), ref = all.length - arts.length;
-  const st = $('#dvstate'); st.className = 'dvstate ' + (att.length || ref ? 'att' : 'val');
-  st.textContent = [att.length ? att.length + ' ligne' + (att.length > 1 ? 's' : '') + ' en attente de validation DOMetVIE' : ref ? 'Lignes restantes validées par DOMetVIE' : 'Devis complet : toutes les lignes sont validées par DOMetVIE',
-    ref ? ref + ' ligne' + (ref > 1 ? 's' : '') + ' refusée' + (ref > 1 ? 's' : '') + ' par DOMetVIE (hors total)' : ''].filter(Boolean).join(' · ');
+  const all = devis.filter(isArt), arts = all.filter(l => l.st !== 'ref'), ref = all.length - arts.length, nx = arts.filter(l => !l.base).length;
+  const st = $('#dvstate'); st.className = 'dvstate' + (ref ? ' att' : '');
+  st.textContent = [nx ? nx + ' prestation' + (nx > 1 ? 's' : '') + ' en plus du forfait, chacune avec sa case photos dans le Suivi' : 'Forfait de base seul pour l’instant',
+    ref ? ref + ' ligne' + (ref > 1 ? 's' : '') + ' refusée' + (ref > 1 ? 's' : '') + ' avant le 02/12 (hors total)' : ''].filter(Boolean).join(' · ');
   const miss = arts.filter(l => !(Number(l.pu) > 0)).length;
-  const dp = $('#dvpill'); dp.textContent = att.length ? 'En attente' : 'Validé'; dp.className = 'pill ' + (att.length ? 'att' : 'val');
+  const sv = STATUTS.find(s => s[0] === D.statut) || STATUTS[0]; const dp = $('#dvpill'); dp.textContent = sv[1]; dp.className = 'pill' + (D.statut === 'accepte' ? ' val' : '');
   $('#dvdocsub').textContent = (D.numero ? D.numero + ' · ' : '') + arts.length + ' ligne' + (arts.length > 1 ? 's' : '') + (role === 'tech' ? '' : miss ? ' · ' + miss + ' prix à compléter' : ' · ' + money(totals().ht).replace(/ /g, ' ') + ' HT');
 }
 
@@ -3282,7 +3285,7 @@ function lineHTML(l, n) {
   const units = UNITS.includes(l.unit) || !l.unit ? UNITS : [...UNITS, l.unit];
   const tvaOpts = [['auto', `Auto ${Engine.rate(autoRate(l.cat || 'C')).replace(' ', ' ')}`], ['0', '0 %'], ['0.055', '5,5 %'], ['0.1', '10 %'], ['0.2', '20 %']];
   const tvaVal = l.tvaMode === 'manual' ? String(Number(l.tva)) : 'auto';
-  return `<div class="line ${l.st === 'val' ? 'val' : l.st === 'ref' ? 'ref' : 'att'}" data-id="${l.id}">
+  return `<div class="line${l.st === 'ref' ? ' ref' : ''}" data-id="${l.id}">
     <div class="lnum">${n}</div>
     <div class="lmain">
       <textarea class="inp ldes auto" rows="1" data-lf="designation" placeholder="Désignation de la prestation" aria-label="Désignation">${esc(l.designation)}</textarea>
@@ -3295,7 +3298,7 @@ function lineHTML(l, n) {
         <div class="ltot" data-tot>${money(t)}</div>
       </div>
       <div class="lmeta">${meta.join('')}</div>
-      <div class="lstat">${statHTML(l)}${l.base ? '' : `<label class="tog"><input type="checkbox" data-lf="ph" ${l.ph !== false ? 'checked' : ''}><span>Photos avant/après par le technicien</span></label>`}<span class="thumbs" data-th></span></div>
+      <div class="lstat">${statHTML(l)}${l.base ? '' : '<span class="hint" style="margin:0">Case photos dans le Suivi</span>'}<span class="thumbs" data-th></span></div>
     </div>
     <div class="lacts">${actBtns(l)}</div></div>`;
 }
@@ -3338,14 +3341,15 @@ function refreshLineMeta(l) {
   const tmp = document.createElement('div'); tmp.innerHTML = lineHTML(l, 0);
   const nm = tmp.querySelector('.lmeta'), om = row.querySelector('.lmeta'); if (nm && om) om.replaceWith(nm);
 }
-// photos avant/après prises par le technicien pour une ligne
+// photos prises par le technicien pour une ligne (02/12 : zone unique « ph », anciennes avant/après)
 function thumbs(el, l) {
   if (!el) return; el.innerHTML = '';
-  ['av', 'ap'].forEach(sd => {
+  ['ph', 'av', 'ap'].forEach(sd => {
     const L = list('x:' + l.id + ':' + sd); if (!L.length) return;
-    const w = document.createElement('span'); w.innerHTML = `<small>${sd === 'av' ? 'Avant' : 'Après'}</small>`; el.appendChild(w);
+    const nm = { ph: 'Photos', av: 'Avant', ap: 'Après' }[sd];
+    const w = document.createElement('span'); w.innerHTML = `<small>${nm}</small>`; el.appendChild(w);
     L.forEach(ph => getImg(ph.id).then(src => {
-      if (!src) return; const cap = labelOf(l) + ' · ' + (sd === 'av' ? 'avant' : 'après') + ' · ' + ft(ph.at);
+      if (!src) return; const cap = labelOf(l) + ' · ' + nm.toLowerCase() + ' · ' + ft(ph.at);
       const im = document.createElement('img'); im.src = src; im.alt = cap; im.onclick = () => showLB(src, cap); w.appendChild(im);
     }));
   });
@@ -3386,7 +3390,7 @@ function bindLines() {
     if (act === 'up' && i > 0) { [D.lines[i - 1], D.lines[i]] = [D.lines[i], D.lines[i - 1]]; }
     else if (act === 'down' && i < D.lines.length - 1) { [D.lines[i + 1], D.lines[i]] = [D.lines[i], D.lines[i + 1]]; }
     else if (act === 'dup') {
-      const c = { ...clone(l), id: uid(), st: 'att', valAt: null, at: iso() }; delete c.base;
+      const c = { ...clone(l), id: uid(), at: iso() }; delete c.base; delete c.st; delete c.valAt;
       D.lines.splice(i + 1, 0, c); if (isArt(c)) note('add', c.id); renderLines([c.id]); changed(); return;
     }
     else if (act === 'del') {
@@ -3439,9 +3443,14 @@ function addLine(bpuId, q, lib, photo) {
   const r = bpuId && bpuId !== 'autre' ? CAT.byCode.get('SDB-' + bpuId) : null;
   const l = r ? lineFromCat(r, q) : { ...freeLine(null, lib || ''), qty: q, unit: 'forfait' };
   devis.push(l); persist();
-  if (photo) { photos['x:' + l.id + ':av'] = [{ id: photo, at: iso() }]; save('photos', photos); }
+  if (photo) { photos['x:' + l.id + ':ph'] = [{ id: photo, at: iso() }]; save('photos', photos); }
   note('add', l.id); flushNotes();
   return l;
+}
+// 02/12 : « Supprimer ce travail » depuis l'onglet Suivi = la ligne quitte le devis (les photos déjà prises restent dans la base et SharePoint)
+function removeLine(id) {
+  bindD(); const i = devis.findIndex(l => l.id === id); if (i < 0 || devis[i].base) return;
+  devis.splice(i, 1); persist(); renderAll();
 }
 
 /* ---------- mentions automatiques ---------- */
@@ -3563,7 +3572,7 @@ function checkDevis() {
   const issues = [];
   const arts = D.lines.filter(l => isArt(l) && l.st !== 'ref'), nref = D.lines.filter(l => l.st === 'ref').length;
   if (!arts.length) issues.push({ block: true, t: 'Le devis ne contient aucune prestation.' });
-  if (nref) issues.push({ t: `${nref} ligne${nref > 1 ? 's' : ''} refusée${nref > 1 ? 's' : ''} par DOMetVIE : hors total et hors PDF.` });
+  if (nref) issues.push({ t: `${nref} ligne${nref > 1 ? 's' : ''} refusée${nref > 1 ? 's' : ''} par DOMetVIE avant le 02/12 : hors total et hors PDF (à supprimer ou à modifier pour la remettre).` });
   if (!D.client.nom.trim()) issues.push({ block: true, t: 'Le nom du client est vide.' });
   if (!D.objet.trim()) issues.push({ t: 'L’objet du devis est vide.' });
   if (!D.client.adresse1.trim() || !D.client.ville.trim()) issues.push({ t: 'L’adresse du client est incomplète.' });
@@ -3572,8 +3581,6 @@ function checkDevis() {
     if (!(Number(l.qty) > 0)) issues.push({ t: `Ligne ${i + 1} : quantité à 0.` });
     if (!(Number(l.pu) > 0)) issues.push({ t: `Ligne ${i + 1} : prix unitaire à 0.` });
   });
-  const att = arts.filter(l => l.st !== 'val').length;
-  if (att) issues.push({ t: `${att} ligne${att > 1 ? 's' : ''} pas encore validée${att > 1 ? 's' : ''} par DOMetVIE.` });
   if (D.client.type === 'pro' && D.contexte === 'st' && !D.client.tva) issues.push({ t: 'Autoliquidation : le numéro de TVA du client est conseillé.' });
   if ($('#sirenMsg').textContent || $('#siretMsg').textContent || $('#tvaMsg').textContent) issues.push({ t: 'Un identifiant du client (SIREN, SIRET ou TVA) semble incorrect.' });
   return issues;
@@ -3784,7 +3791,7 @@ function toast(msg, actLabel, act) {
   toastT = setTimeout(() => { t.hidden = true; }, actLabel ? 6000 : 3200);
 }
 
-/* ---------- DOMetVIE : lecture du devis et validation ligne par ligne ---------- */
+/* ---------- DOMetVIE : lecture du devis (02/12 : plus de validation) ---------- */
 function renderRead() {
   const t = totals();
   $('#rdNum').textContent = D.numero || 'numéro attribué à l’envoi';
@@ -3794,32 +3801,15 @@ function renderRead() {
   const host = $('#rdLines');
   host.innerHTML = D.lines.map(l => {
     if (!isArt(l)) return `<div class="lgroup">${esc(l.designation)}</div>`;
-    n++; const tot = Math.round((Number(l.qty) || 0) * Math.round((Number(l.pu) || 0) * 100)), val = l.st === 'val', ref = l.st === 'ref', priced = Number(l.pu) > 0;
-    return `<div class="rline ${val ? 'val' : ref ? 'ref' : 'att'}" data-id="${esc(l.id)}">
+    n++; const tot = Math.round((Number(l.qty) || 0) * Math.round((Number(l.pu) || 0) * 100)), ref = l.st === 'ref', priced = Number(l.pu) > 0;
+    return `<div class="rline${ref ? ' ref' : ''}" data-id="${esc(l.id)}">
       <div class="rmain"><b>${n}. ${esc(labelOf(l))}</b>${l.detail ? `<small>${esc(l.detail)}</small>` : ''}
         <div class="rnum">${esc(Engine.num(Number(l.qty) || 0))} ${esc(Engine.unitLabel(l.unit))} × ${priced ? esc(moneyE(l.pu)) + ' HT' : 'prix à venir'}</div><div class="thumbs" data-th></div></div>
-      <div class="rside"><b class="rtot">${priced && !ref ? esc(money(tot)) : '—'}</b>${statHTML(l)}${val ? '' : `<div class="rbtns">${ref ? '' : '<button class="btn danger" data-no>Refuser</button>'}<button class="btn primary" data-ok>${svgI(UI.check)}Valider</button></div>`}</div></div>`;
+      <div class="rside"><b class="rtot">${priced && !ref ? esc(money(tot)) : '—'}</b>${statHTML(l)}</div></div>`;
   }).join('') || '<p class="hint">Aucune ligne pour l’instant.</p>';
   D.lines.forEach(l => { if (isArt(l) && !l.base) thumbs(host.querySelector(`[data-id="${l.id}"] [data-th]`), l); });
   $('#rdTots').innerHTML = `<div class="tot"><span>Total HT</span><b>${money(t.ht)}</b></div><div class="tot"><span>${esc(tvaText(t))}</span><b>${money(t.tva)}</b></div><div class="tot ttc"><span>Total TTC</span><b>${money(t.ttc)}</b></div>`;
   if (!$('#rdSheets').hidden) sheetsInto($('#rdSheets'));
-}
-function validate(id) {
-  const l = devis.find(x => x.id === id); if (!l || l.st === 'val') return;
-  l.st = 'val'; l.valAt = iso(); save('devis', devis);
-  notify(['afer'], 'DOMetVIE a validé : ' + labelOf(l), 'devis'); renderAll();
-}
-// refus : la ligne reste visible en rouge, hors total ; AFER reçoit le motif. Une modification d'AFER la remet en attente.
-function refuse(id) {
-  const l = devis.find(x => x.id === id); if (!l || l.st === 'ref' || l.base) return;
-  const w = openModal('Refuser la ligne', `<p style="margin:0 0 10px"><b>${esc(labelOf(l))}</b></p><label class="field"><span>Motif, envoyé à AFER</span><textarea class="inp" id="refWhy" rows="3" placeholder="ex. déjà compris dans le forfait, quantité à revoir…"></textarea></label>`,
-    '<button class="btn ghost" data-close>Annuler</button><button class="btn danger" id="refGo">Refuser la ligne</button>', 'sm');
-  setTimeout(() => w.querySelector('#refWhy').focus(), 30);
-  w.querySelector('#refGo').addEventListener('click', () => {
-    const why = w.querySelector('#refWhy').value.trim();
-    l.st = 'ref'; l.valAt = iso(); save('devis', devis); closeModal();
-    notify(['afer'], 'DOMetVIE a refusé : ' + labelOf(l) + (why ? ' · motif : ' + why : ''), 'devis'); renderAll();
-  });
 }
 
 /* ---------- AFER : demandes du technicien ---------- */
@@ -3868,7 +3858,6 @@ function boot() {
   $('#lotChips').addEventListener('click', e => { const b = e.target.closest('[data-lot]'); if (b) openDrawer(b.dataset.lot); });
   $('#lotTiles').addEventListener('click', e => { const b = e.target.closest('[data-lot]'); if (b) openDrawer(b.dataset.lot); });
   $('#emptyFree').addEventListener('click', () => addFreeLine());
-  $('#rdLines').addEventListener('click', e => { const b = e.target.closest('[data-ok]'), x = e.target.closest('[data-no]'); if (b) validate(b.closest('[data-id]').dataset.id); else if (x) refuse(x.closest('[data-id]').dataset.id); });
   $('#rdShow').addEventListener('click', () => { const h = $('#rdSheets'); h.hidden = !h.hidden; $('#rdShow .lbl').textContent = h.hidden ? 'Voir le devis complet' : 'Masquer le devis complet'; if (!h.hidden) sheetsInto(h); });
   $('#rdPDF').addEventListener('click', e => exportPDF(e.currentTarget));
   document.addEventListener('keydown', e => {
@@ -3913,7 +3902,7 @@ async function rendre(dv, provisoire, wantPdf) {
   if (wantPdf) { await LIB.jspdf(); o.pdf = Engine.toPDF(window.jspdf.jsPDF, L.pages, DATA.fonts, IMGS, { title: `${dv.titre || 'Devis'} ${dv.numero || ''}`.trim(), author: 'Agence Française des Energies Renouvelables' }); }
   return o;
 }
-return { render, addLine, baseLine, mig, par, flush, rendre };
+return { render, addLine, removeLine, baseLine, mig, par, flush, rendre };
 })();
 
 // Branchement sur le stockage de l'appareil

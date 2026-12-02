@@ -47,8 +47,8 @@ export function destination(el: El, devis: Record<string, Any>) {
     if (slot === 'reserves') return `6 Réserves levées/${q}`
     const i = ETAPES.findIndex(([k]) => k === slot)
     if (i >= 0) return `2 Étapes/${String(i + 1).padStart(2, '0')} ${ETAPES[i][1]}/${q}`
-    const m = slot.match(/^x:(.+):(av|ap)$/)
-    if (m) return `3 Travaux en plus/${nom(devis[m[1]]?.designation || 'Ligne ' + m[1])}/${m[2] === 'av' ? 'avant' : 'après'} ${q}`
+    const m = slot.match(/^x:(.+):(av|ap|ph)$/) // 02/12 : « ph » = zone photo unique (plus d'avant/après)
+    if (m) return `3 Travaux en plus/${nom(devis[m[1]]?.designation || 'Ligne ' + m[1])}/${m[2] === 'av' ? 'avant ' : m[2] === 'ap' ? 'après ' : ''}${q}`
     return `2 Étapes/Autres/${nom(slot, 30)} ${q}`
   }
   if (el.type === 'doc') {

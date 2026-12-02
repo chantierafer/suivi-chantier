@@ -933,9 +933,9 @@ function renta(c){const R=gid("renta",c.id)||{},E=EL[c.id]||{};
   else if(c.sdb){const L=Object.values(E.devis||{}).filter(l=>l&&l.kind!=="titre"&&l.kind!=="soustotal");
     if(!L.length){recette=FORFAIT_SDB;recNote="forfait de base (devis pas encore ouvert)"}
     else{const q=l=>num(l.qty??l.q)||0,mt=l=>Math.round(q(l)*(num(l.pu)||0)*100)/100,Lr=L.filter(l=>l.st!=="ref");
-      // 09/11 : la recette suit le devis courant (lignes en attente comprises, refusées exclues) ; la part non validée est indiquée à côté
-      recette=Lr.reduce((a,l)=>a+mt(l),0);attente=Lr.filter(l=>l.st!=="val").reduce((a,l)=>a+mt(l),0);
-      recNote="devis en cours (lignes refusées exclues)"+(attente?", dont "+eur(attente)+" en attente de validation DOMetVIE":", tout validé par DOMetVIE")}}
+      // 02/12 : plus de validation DOMetVIE, toutes les lignes du devis courant comptent (seules les lignes refusées avant cette date restent exclues)
+      recette=Lr.reduce((a,l)=>a+mt(l),0);
+      recNote="devis en cours"}}
   else if(c.recette!=null){recette=c.recette;recNote="montant du chantier"}
   // main-d'œuvre : jours du planning × coût chargé
   const jours={};AFF.filter(a=>a.ch===c.id).forEach(a=>{jours[a.r]=(jours[a.r]||0)+poids(a)});
@@ -1605,7 +1605,7 @@ function vRenta(){
   ${R.length?`<div class="rchart"><div class="note">Largeur de la barre = recette · couleurs = coûts · vert = marge · pointillé = coûts pas encore connus</div>${chart}${LEG}</div>
   <div class="scroll"><table><thead><tr><th>Chantier</th><th class="num">Recette HT</th><th class="num">Main-d'œuvre</th><th class="num">Matériaux</th><th class="num">Véhicules</th><th class="num">Sous-traitance</th><th class="num">Marge</th><th class="num">%</th></tr></thead><tbody>${table}</tbody></table></div>`:'<div class="empty">Aucun chantier démarré pour l\'instant.</div>'}
   ${sc?rentaDetail(sc):""}
-  <div class="why"><b>D'où viennent les chiffres</b>Recette : devis en cours de l'appli SDB (forfait + lignes, validées ou en attente de DOMetVIE ; les refusées ne comptent pas) ou montant saisi. Main-d'œuvre : jours du planning × coût chargé par jour de l'Excel du personnel. Véhicules : coût fixe mensuel au prorata des jours, pleins et entretiens imputés au chantier dans l'Excel (colonne « Chantier imputé » = code du chantier), dépenses carburant et péage de l'appli SDB. Matériaux et sous-traitance : montants saisis ici (pour une SDB, le matériel est fourni par DOMetVIE).</div>`}
+  <div class="why"><b>D'où viennent les chiffres</b>Recette : devis en cours de l'appli SDB (forfait + toutes les lignes) ou montant saisi. Main-d'œuvre : jours du planning × coût chargé par jour de l'Excel du personnel. Véhicules : coût fixe mensuel au prorata des jours, pleins et entretiens imputés au chantier dans l'Excel (colonne « Chantier imputé » = code du chantier), dépenses carburant et péage de l'appli SDB. Matériaux et sous-traitance : montants saisis ici (pour une SDB, le matériel est fourni par DOMetVIE).</div>`}
 function rentaDetail(c){const x=renta(c),R=x.R,inp=(k,v)=>`<span class="minput"><input type="number" step="0.01" min="0" data-rk="${k}" data-rch="${esc(c.id)}" value="${esc(v??"")}" placeholder="—" aria-label="${k}"> €</span>`;
   const kv=(a,b)=>`<div class="kv"><span>${a}</span><span>${b}</span></div>`;
   return `<div class="detail" style="--cc:${c.cli.c}"><div class="topline"><h3>${esc(c.code)} · ${esc(c.nom)}</h3><button class="btn xs" data-ch="${esc(c.id)}">Voir le chantier</button></div>
@@ -1686,7 +1686,7 @@ function docsAll(){const out=[];Object.entries(gt("doc")).forEach(([id,d])=>out.
     const ctx=(inf&&inf.contexte)||"st",srt=ls.slice().sort((a,b)=>(a.ord??(a.base?-1:1e6))-(b.ord??(b.base?-1:1e6))||String(a.at).localeCompare(String(b.at)));
     out.push({id:"sdb:"+r.id,kind:"devis",sdb:true,chId:r.id,numero:(inf&&inf.numero)||null,date:(inf&&inf.date)||dayOf(r.created_at),statut:ov.statut||(inf&&inf.statut)||"brouillon",cli:"dmv",client:(inf&&inf.client)||{},
       objet:(inf&&inf.objet)||"",contexte:ctx,chantier:(inf&&inf.chantier)||{},paiement:inf&&inf.paiement,note:inf&&inf.note,options:inf&&inf.options,validite:inf&&inf.validite,
-      lines:srt.filter(l=>l.st!=="ref").map(l=>({...l,tx:l.tx!=null?Number(l.tx):l.tvaMode==="manual"?Number(l.tva):ctx==="st"?0:0.2})),att:ls.filter(l=>l.st==="att"&&l.kind!=="titre").length})});
+      lines:srt.filter(l=>l.st!=="ref").map(l=>({...l,tx:l.tx!=null?Number(l.tx):l.tvaMode==="manual"?Number(l.tva):ctx==="st"?0:0.2})),att:0})}); // 02/12 : plus de lignes « en attente de DOMetVIE »
   // devis SDB : facturé = accepté, sauf statut choisi dans le registre (gestion « sdbdv », id = chantier)
   const fp=new Set(out.filter(d=>d.kind==="facture"&&d.parent).map(d=>d.parent));out.forEach(d=>{if(d.sdb&&!(gid("sdbdv",d.chId)||{}).statut&&d.statut==="brouillon"&&fp.has(d.id))d.statut="accepte"});
   return out}
@@ -1855,7 +1855,7 @@ async function dvDel(id){const all=docsAll(),d=docById(id,all);if(!d)return;
   if(!confirm(dv&&d.numero?`Supprimer le devis ${d.numero} ? ${dernier?"Son numéro sera libéré.":"Un trou restera dans la série des devis (sans conséquence)."}`:"Supprimer ce brouillon ? Il n'a pas de numéro, rien n'est perdu côté numérotation."))return;
   if(await gdelMany("doc",[id])){if(dernier)await ecrireCompteur("devis",n);if(DSEL===id)DSEL=null;toast(dv?"Devis supprimé.":"Brouillon supprimé.");RENDER()}}
 // ---- facturation : acompte, situation, finale, avoir ----
-function marcheLines(P){const L=(P.lines||[]).filter(l=>!P.sdb||l.kind==="titre"||l.st==="val"),out=[];
+function marcheLines(P){const L=(P.lines||[]).filter(l=>!P.sdb||l.st!=="ref"),out=[]; // 02/12 : plus de validation DOMetVIE, toutes les lignes du devis SDB sont facturables
   L.forEach((l,i)=>{if(l.kind!=="titre"){out.push(l);return}const n=L.slice(i+1).findIndex(x=>x.kind==="titre"),seg=n<0?L.slice(i+1):L.slice(i+1,i+1+n);if(seg.some(x=>x.kind!=="titre"))out.push(l)});return out}
 function dejaFact(pid,all){const by=new Map(),add=(r,v)=>by.set(kr(r),(by.get(kr(r))||0)+v);
   all.filter(f=>f.kind==="facture"&&f.numero&&f.parent===pid&&f.genre!=="finale").forEach(f=>{totDoc(f.lines,f).rates.forEach(x=>add(x.r,x.base));all.filter(a=>a.kind==="avoir"&&a.numero&&a.parent===f.id).forEach(a=>totDoc(a.lines,a).rates.forEach(x=>add(x.r,x.base)))});return by}
