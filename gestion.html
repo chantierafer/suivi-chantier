@@ -546,6 +546,48 @@ tr.ne td{border-top:1px solid var(--line)}
 .empty p{max-width:70ch;margin:8px auto 12px}
 @media (max-width:860px){.cpg,.cpg.w{grid-template-columns:minmax(0,1fr)}.cpk{grid-template-columns:repeat(2,minmax(0,1fr))}.cpbar input[type=search]{min-width:0;flex:1 1 100%}}
 @media (max-width:900px){.cpbar select,.cpbar input[type=search]{flex:1 1 160px;min-width:0;max-width:100%!important}.cptabs{flex-wrap:wrap;overflow-x:visible}} /* téléphone : barres d'outils et onglets sur plusieurs lignes */
+/* V22 : Administratif (explorateur) et Accès */
+.adm-tabs button[aria-selected="true"]{background:var(--turq);color:#0E2A2A}
+.adm-win{border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow:hidden;margin-top:4px}
+.adm-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line-soft);background:var(--surface-2)}
+.adm-bar label.btn{display:inline-flex;align-items:center}
+.adm-sep{width:1px;height:22px;background:var(--line);margin:0 2px}.adm-grow{flex:1}
+.adm-q{font:13px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;min-width:150px;width:200px;min-height:32px}
+.adm-crumb{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line-soft);font-size:13px}
+.adm-crumb button{all:unset;cursor:pointer;color:var(--turq-ink);font-weight:600;padding:2px 4px;border-radius:4px}.adm-crumb button:hover,.adm-crumb button:focus-visible{background:var(--turq-soft)}
+.adm-crumb span{color:var(--muted)}
+.adm-split{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:420px}
+.adm-tree{border-right:1px solid var(--line-soft);background:var(--surface-2);padding:6px 4px;overflow:auto;max-height:70vh;font-size:13px}
+.adm-tn{display:flex;align-items:center;padding-left:calc(var(--n)*14px);border-radius:6px}.adm-tn.on{background:var(--turq-soft)}.adm-tn.on .adm-tl{font-weight:700}
+.adm-tw{all:unset;cursor:pointer;width:18px;text-align:center;color:var(--muted);flex:none;font-size:11px}
+.adm-tl{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.adm-tl:hover,.adm-tl:focus-visible{background:var(--turq-soft)}
+.adm-list{overflow:auto;max-height:70vh;min-height:300px}
+.adm-list table td{border-bottom-color:var(--line-soft)}
+.adm-th{all:unset;cursor:pointer}
+.adm-it{cursor:default;user-select:none}.adm-it:hover{background:var(--surface-2)}.adm-it.sel{background:var(--turq-soft)}.adm-it:focus-visible{outline:2px solid var(--turq);outline-offset:-2px}
+.adm-nom{min-width:260px}.adm-nom>span:not(.pill){vertical-align:middle}
+.adm-fi{display:inline-block;width:20px;height:15px;border-radius:2px 4px 3px 3px;background:var(--fc);vertical-align:middle;margin-right:8px;position:relative;flex:none;box-shadow:inset 0 -4px 0 rgb(0 0 0/.1)}
+.adm-fi::before{content:"";position:absolute;left:0;top:-3px;width:9px;height:4px;border-radius:2px 2px 0 0;background:var(--fc)}
+.adm-doc{display:inline-grid;place-items:end center;width:16px;height:20px;border:1.5px solid var(--muted);border-radius:2px;font:700 6.5px/1 var(--body);text-transform:uppercase;color:var(--muted);vertical-align:middle;margin:0 10px 0 2px;padding-bottom:2px;flex:none}
+.adm-doc.pdf{border-color:#C0392B;color:#C0392B}.adm-doc.xls{border-color:#2E7D4F;color:#2E7D4F}.adm-doc.doc{border-color:#2F5DA8;color:#2F5DA8}.adm-doc.img{border-color:#8A6BB0;color:#8A6BB0}
+.adm-vide{color:var(--muted);text-align:center;padding:40px 10px!important}
+.adm-info{padding:7px 12px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--muted)}
+.adm-cible{outline:2px dashed var(--turq)!important;outline-offset:-2px;background:var(--turq-soft)!important}
+.adm-pal{display:inline-flex;gap:4px;align-items:center}.adm-pal button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%;background:var(--fc);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.adm-pal button:hover,.adm-pal button:focus-visible{box-shadow:0 0 0 2px var(--turq)}
+.adm-pal.off{opacity:.35}.adm-pal button:disabled{cursor:default}
+.pop.adm-pop{width:auto;min-width:190px;padding:5px}
+.adm-menu{display:grid;gap:1px}.adm-menu>button{all:unset;cursor:pointer;padding:7px 10px;border-radius:5px;font-size:13px}.adm-menu>button:hover,.adm-menu>button:focus-visible{background:var(--turq-soft)}
+.adm-menu>button.dang{color:var(--bad)}.adm-menu .adm-pal{padding:6px 8px;border-top:1px solid var(--line-soft)}
+.acc td,.acc th{text-align:center}.acc td:first-child,.acc th:first-child,.acc td:nth-last-child(2){text-align:left}
+.acc-lv{all:unset;cursor:pointer;font-size:12px;font-weight:700;border-radius:6px;padding:5px 9px;min-width:62px;text-align:center;display:inline-block}
+.acc-lv.l0{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}.acc-lv.l1{background:var(--turq-soft);color:var(--turq-ink)}.acc-lv.l2{background:var(--turq);color:#0E2A2A}
+.acc-lv:focus-visible{outline:2px solid var(--turq)}
+.acc-sw{display:inline-flex;gap:5px;align-items:center;font-size:12.5px;cursor:pointer}
+.acc-off td{opacity:.6}
+.pop textarea{resize:vertical}
+@media(max-width:760px){.adm-split{grid-template-columns:1fr}.adm-tree{display:none}.adm-q{min-width:0;flex:1}}
 </style>
 </head>
 <body>
@@ -563,11 +605,14 @@ tr.ne td{border-top:1px solid var(--line)}
     <button class="nav" data-view="devis">Devis et factures</button>
     <div class="grp">Finance</div>
     <button class="nav" data-view="compta">Comptabilité</button>
+    <div class="grp">Administratif</div>
+    <button class="nav" data-view="adm">Administratif</button>
     <div class="grp">Bases</div>
     <button class="nav" data-view="res">Personnel et matériel</button>
     <button class="nav" data-view="cli">Clients</button>
     <div class="grp">Système</div>
     <button class="nav" data-view="sync">Synchronisation</button>
+    <button class="nav" data-view="acces">Accès et comptes</button>
     <div class="foot"><span class="live" id="live">En direct</span><button id="out">Se déconnecter</button></div>
   </nav>
   <main class="main">
@@ -696,15 +741,25 @@ async function enter(session){
   showGate("<p>Chargement des chantiers…</p>");
   // lien technicien ou DOMetVIE (connexion anonyme) : ce tableau de bord est réservé à AFER, on renvoie vers l'appli SDB
   if(session.user.is_anonymous)return location.replace("./");
-  const a=await C.from("admins").select("user_id").eq("user_id",session.user.id).maybeSingle();
-  if(a.error&&/fetch|network/i.test(a.error.message))return showGate(`<h2>Pas de connexion internet</h2><p>Réessayez quand le réseau revient.</p><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
-  if(!a.data){await C.auth.signOut().catch(()=>{});return showLogin("Ce compte n'a pas accès à la gestion AFER.")}
+  const mc=await C.rpc("mon_compte");
+  if(mc.error&&/fetch|network/i.test(mc.error.message))return showGate(`<h2>Pas de connexion internet</h2><p>Réessayez quand le réseau revient.</p><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
+  if(!mc.error&&mc.data)MOI=mc.data;
+  else{const a=await C.from("admins").select("user_id").eq("user_id",session.user.id).maybeSingle(); // avant le SQL V22
+    if(a.error&&/fetch|network/i.test(a.error.message))return showGate(`<h2>Pas de connexion internet</h2><p>Réessayez quand le réseau revient.</p><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
+    MOI={admin:!!a.data,droits:{},compte:false}}
+  if(!MOI.admin){if(!MOI.actif||!["dash","plan","res","cli","admin"].some(m=>peut(m)))return location.replace("espace.html"); // salarié sans fenêtre de gestion : son espace
+    appliquerDroits()}
   C.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.reload()});
   await pull();gate.hidden=true;$("#app").hidden=false;
+  if(!MOI.admin)appliquerDroits(); // le menu QG 3D est ajouté par qg3d.js
   route(location.hash.slice(1));
   listen();setInterval(()=>{if(document.visibilityState==="visible")pull().then(RENDER)},60000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull().then(RENDER)})}
 
+// V22 : menu limité aux fenêtres ouvertes à ce compte (la base refuse de toute façon le reste)
+function appliquerDroits(){document.querySelectorAll(".nav[data-view]").forEach(b=>{b.hidden=!vueOk(b.dataset.view)||b.dataset.view==="acces"});
+  document.querySelectorAll(".side .grp").forEach(g=>{let n=g.nextElementSibling,vis=false;while(n&&!n.classList.contains("grp")){if(n.matches(".nav")&&!n.hidden)vis=true;n=n.nextElementSibling}g.hidden=!vis});
+  if(!document.querySelector(".side .mon-espace")){const a=document.createElement("a");a.className="nav mon-espace";a.href="espace.html";a.textContent="Mon espace";const f=document.querySelector(".side .foot");f.parentNode.insertBefore(a,f)}}
 /* ---------- données ---------- */
 async function fetchAll(q){const out=[];for(let i=0;;i+=1000){const {data,error}=await q().range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)return out}}
 async function pull(){
@@ -985,7 +1040,10 @@ function alertes(){const t=today(),L=[];
   const err=Object.values(gt("excel_ecrire")).filter(x=>x.erreur);if(err.length)L.push({lvl:"bad",t:plural(err.length,"modification n'est pas partie","modifications ne sont pas parties")+" dans l'Excel",go:{view:"sync"}});
   return L.sort((a,b)=>(a.lvl==="bad"?0:1)-(b.lvl==="bad"?0:1))}
 let ALS=[];
-function renderAlerts(){ALS=alertes();const el=$("#alerts");el.hidden=!ALS.length;if(!ALS.length){el.innerHTML="";return}
+function alertesAdm(){if(!peut("admin"))return[];const L=[],t=today();
+  Object.entries(gt("admmeta")).forEach(([id,m])=>{if(!isK(m.ech))return;const n=daysBetween(t,m.ech);if(n<=30)L.push({lvl:n<0?"bad":"warn",t:`${m.nom||"Document"} : échéance ${n<0?"dépassée depuis le "+fkl(m.ech):n===0?"aujourd'hui":"le "+fkl(m.ech)}`,go:{adm:"docs"}})});
+  const nd=Object.values(gt("demande")).filter(d=>d.statut==="nouvelle").length;if(nd)L.push({lvl:"warn",t:plural(nd,"demande de salarié à traiter","demandes de salariés à traiter"),go:{adm:"dem"}});return L}
+function renderAlerts(){ALS=[...alertes(),...alertesAdm()];const el=$("#alerts");el.hidden=!ALS.length;if(!ALS.length){el.innerHTML="";return}
   el.innerHTML=`<b>Alertes <span>${ALS.length}</span></b>`+ALS.map((a,i)=>`<button class="al ${a.lvl==="bad"?"bad":""}" data-al="${i}"${a.go.pb?` data-pb="${esc(a.go.pb)}"`:""}>${a.lvl==="bad"?"⚠ ":""}${esc(a.t)}</button>`).join("")}
 
 /* ---------- 1. tableau de bord ---------- */
@@ -2702,8 +2760,244 @@ document.addEventListener("input",e=>{const f=e.target.dataset&&e.target.dataset
   CPT.T=setTimeout(()=>{RENDER();const n=$(`[data-cpq="${f}"]`);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches&&e.target.matches("tr[data-cpj],tr[data-cpgo]"))e.target.click()});
 
-const VIEWS={dash:vDash,plan:vPlan,renta:vRenta,devis:vDevis,compta:vCompta,res:vRes,cli:vCli,sync:vSync};
-const TITRES={dash:"Tableau de bord",plan:"Planning global",renta:"Rentabilité",devis:"Devis et factures",compta:"Comptabilité",res:"Personnel et matériel",cli:"Clients",sync:"Synchronisation"};
+/* ---------- 9. Administratif (V22, 09/12/2026) : documents de SharePoint « Administratif AFER », façon explorateur Windows ----------
+   Fichiers : dans SharePoint seulement, lus et modifiés par la fonction Supabase « administratif » (droits vérifiés là-bas).
+   Ici : couleurs et échéances des éléments (table gestion, type admmeta, id SharePoint), demandes des salariés (type demande),
+   historique (type admjournal, écrit par la fonction). */
+const ADM_COLS=["#E8B04A","#2FBFBF","#5B7FA6","#6E9A2E","#D9534F","#8A6BB0","#C0782E","#8C969C"];
+const ADM={chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,tri:"nom",enCours:new Set()};
+let MOI={admin:true,droits:{},compte:false}; // remplacé à la connexion (mon_compte)
+const peut=(m,n=1)=>MOI.admin||((MOI.droits||{})[m]||0)>=n;
+async function admFn(action,corps={}){
+  const {data:{session}}=await C.auth.getSession();if(!session)throw new Error("Connexion expirée : recharge la page.");
+  let r;try{r=await fetch(SB_URL+"/functions/v1/administratif",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({action,...corps})})}
+  catch(e){throw new Error("Pas de connexion internet.")}
+  if(r.status===404){const t=await r.text();if(/NOT_FOUND|not found/i.test(t)&&!/introuvable/i.test(t))throw new Error("La fonction « administratif » n'est pas encore installée dans Supabase (voir supabase/MISE-EN-PLACE-V22.md).")}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erreur||j.message||("Erreur "+r.status));return j}
+const admMeta=id=>gid("admmeta",id)||{};
+const admTaille=o=>o<1024?o+" o":o<1048576?Math.round(o/1024)+" Ko":(o/1048576).toLocaleString("fr-FR",{maximumFractionDigits:1})+" Mo";
+const admExt=n=>(String(n).match(/\.([a-z0-9]{1,5})$/i)||[,""])[1].toLowerCase();
+const admIco=(it)=>{if(it.dossier){const c=ADM_COLS[admMeta(it.id).c??0]||ADM_COLS[0];return `<span class="adm-fi" style="--fc:${c}" aria-hidden="true"></span>`}
+  const e=admExt(it.nom);return `<span class="adm-doc ${e==="pdf"?"pdf":/^(xlsx?|csv)$/.test(e)?"xls":/^(docx?|odt)$/.test(e)?"doc":/^(jpe?g|png|heic|webp)$/.test(e)?"img":""}" aria-hidden="true">${esc(e.slice(0,3))}</span>`};
+async function admCharger(chemin=ADM.chemin,garderSel=false){ADM.charge=true;ADM.err="";if(!garderSel){ADM.sel=new Set();ADM.ancre=null}if(VIEW==="adm")RENDER();
+  try{const r=await admFn("lister",{chemin});ADM.chemin=r.chemin;ADM.items=r.elements;ADM.web=r.web;ADM.res=null;
+    ADM.arbre[r.chemin]=r.elements.filter(x=>x.dossier).map(x=>({id:x.id,nom:x.nom,enfants:x.enfants}));
+    // le chemin ouvert est déplié dans l'arbre
+    const s=r.chemin.split("/").filter(Boolean);for(let i=0;i<=s.length;i++)ADM.ouverts.add(s.slice(0,i).join("/"));
+    for(let i=0;i<s.length;i++){const p=s.slice(0,i).join("/");if(!ADM.arbre[p])admArbre(p)}
+    if(garderSel)ADM.sel=new Set([...ADM.sel].filter(id=>ADM.items.some(x=>x.id===id)))}
+  catch(e){ADM.err=e.message;if(ADM.items==null)ADM.items=[]}
+  ADM.charge=false;if(VIEW==="adm")RENDER()}
+async function admArbre(p){try{const r=await admFn("arbre",{chemin:p});ADM.arbre[p]=r.dossiers;if(VIEW==="adm")RENDER()}catch(e){}finally{ADM.enCours.delete(p)}}
+const admSel=()=>(ADM.res||ADM.items||[]).filter(x=>ADM.sel.has(x.id));
+const admPeutModif=()=>peut("admin",2);
+function vAdm(){
+  if(!peut("admin"))return `<div class="empty">Pas d'accès à cette fenêtre.</div>`;
+  if(ADM.items==null&&!ADM.charge)setTimeout(()=>admCharger(""),0);
+  const dem=Object.entries(gt("demande")).map(([id,d])=>({id,...d})).sort((a,b)=>String(b.at).localeCompare(String(a.at))),nbDem=dem.filter(d=>d.statut==="nouvelle").length;
+  const onglets=`<div class="seg adm-tabs" role="tablist">${[["docs","Documents"],["dem","Demandes"+(nbDem?` (${nbDem})`:"")],["hist","Historique"]].map(([k,t])=>`<button role="tab" aria-selected="${ADM.onglet===k}" data-admtab="${k}">${t}</button>`).join("")}</div>`;
+  const tete=`<div class="topline"><div><h2>Administratif</h2><p>Les documents de l'entreprise, rangés comme dans un dossier du PC. Ils sont dans SharePoint (data - Documents › Administratif AFER) : ce que tu fais ici y est fait aussitôt, et inversement.</p></div>${onglets}</div>`;
+  if(ADM.onglet==="dem")return tete+admDemandes(dem);
+  if(ADM.onglet==="hist")return tete+admHistorique();
+  const mod=admPeutModif(),S=admSel(),un=S.length===1?S[0]:null,items=ADM.res||ADM.items||[];
+  const tri=[...items].sort((a,b)=>(b.dossier-a.dossier)||(ADM.tri==="date"?String(b.modifie).localeCompare(String(a.modifie)):a.nom.localeCompare(b.nom,"fr",{numeric:true})));
+  const bc=["",...ADM.chemin.split("/").filter(Boolean)];
+  const barre=`<div class="adm-bar">
+    ${mod?`<button class="btn sm pri" data-adma="nouveau">+ Dossier</button><button class="btn sm" data-adma="deposer">Déposer des fichiers</button><button class="btn sm" data-adma="deposerdos">Déposer un dossier</button><span class="adm-sep"></span>
+    <button class="btn sm" data-adma="couper" ${S.length&&!ADM.res?"":"disabled"} title="Ctrl+X">Couper</button><button class="btn sm" data-adma="copier" ${S.length?"":"disabled"} title="Ctrl+C">Copier</button>
+    <button class="btn sm" data-adma="coller" ${ADM.clip&&!ADM.res?"":"disabled"} title="Ctrl+V">Coller${ADM.clip?` (${ADM.clip.ids.length})`:""}</button><button class="btn sm" data-adma="renommer" ${un?"":"disabled"} title="F2">Renommer</button>
+    <button class="btn sm dang" data-adma="supprimer" ${S.length?"":"disabled"} title="Suppr">Supprimer</button>`:`<span class="note">Lecture seule : demande à Djalil le droit « Modifier » pour ranger les documents.</span>`}
+    <span class="adm-sep"></span>${(f=>`<button class="btn sm" data-adma="ouvrir" ${f?"":"disabled"}>Ouvrir</button><button class="btn sm" data-adma="telecharger" ${f?"":"disabled"}>Télécharger</button>${mod?`<button class="btn sm" data-adma="echeance" ${f?"":"disabled"}>Échéance…</button>`:""}`)(un&&!un.dossier)}
+    ${mod?(d=>`<span class="adm-pal${d?"":" off"}" role="group" aria-label="Couleur du dossier" title="Couleur du dossier sélectionné">${ADM_COLS.map((c,i)=>`<button style="--fc:${c}" data-admcol="${i}" aria-label="Couleur ${i+1}" ${d?"":"disabled"}></button>`).join("")}</span>`)(S.length&&S.every(x=>x.dossier)):""}
+    <span class="adm-grow"></span><input type="search" class="adm-q" placeholder="Rechercher un document" value="${esc(ADM.q)}" data-admq aria-label="Rechercher">${ADM.web?`<a class="btn sm" href="${esc(ADM.web)}" target="_blank" rel="noopener">SharePoint ↗</a>`:""}</div>`;
+  const fil=ADM.res?`<div class="adm-crumb">Résultats pour « ${esc(ADM.q)} » · ${ADM.res.length} <button class="btn xs" data-adma="finrech">Revenir au dossier</button></div>`
+    :`<nav class="adm-crumb" aria-label="Chemin">${bc.map((s,i)=>`<button data-admgo="${esc(bc.slice(1,i+1).join("/"))}" data-admdrop="${esc(bc.slice(1,i+1).join("/"))}">${i?esc(s):"Administratif"}</button>`).join("<span>›</span>")}${ADM.charge?` <span class="note">chargement…</span>`:""}</nav>`;
+  const arbre=p=>(ADM.arbre[p]||[]).map(d=>{const c=p?p+"/"+d.nom:d.nom,o=ADM.ouverts.has(c);if(o&&!ADM.arbre[c]&&!ADM.enCours.has(c)){ADM.enCours.add(c);setTimeout(()=>admArbre(c),0)}return `<div class="adm-tn${ADM.chemin===c?" on":""}" style="--n:${c.split("/").length-1}"><button class="adm-tw" data-admtw="${esc(c)}" aria-label="${o?"Replier":"Déplier"}" ${d.enfants===0?"disabled":""}>${d.enfants===0?"":o?"▾":"▸"}</button><button class="adm-tl" data-admgo="${esc(c)}" data-admdrop="${esc(c)}" title="${esc(c)}">${admIco({dossier:true,id:d.id,nom:d.nom})}${esc(d.nom)}</button></div>${o?arbre(c):""}`}).join("");
+  const rows=tri.map(x=>{const m=admMeta(x.id),ech=m.ech&&isK(m.ech)?daysBetween(today(),m.ech):null;
+    return `<tr class="adm-it${ADM.sel.has(x.id)?" sel":""}" data-adi="${esc(x.id)}" ${x.dossier&&!ADM.res?`data-admdrop="${esc((ADM.chemin?ADM.chemin+"/":"")+x.nom)}"`:""} draggable="${mod&&!ADM.res}" tabindex="0">
+      <td class="wrap adm-nom">${admIco(x)}<span class="adm-n">${esc(x.nom)}</span>${ech!=null?` <span class="pill ${ech<0?"bad":ech<=30?"warn":"neu"}">échéance ${fkl(m.ech)}</span>`:""}${ADM.res?`<div class="note">${esc(x.chemin.split("/").slice(0,-1).join(" › ")||"Administratif")}</div>`:""}</td>
+      <td>${x.modifie?ft(x.modifie):""}</td><td>${esc(x.par||"")}</td><td class="num">${x.dossier?(x.enfants==null?"":plural(x.enfants,"élément","éléments")):admTaille(x.taille)}</td></tr>`}).join("");
+  const vide=ADM.charge&&!items.length?"Chargement…":ADM.res?"Aucun document ne correspond.":mod?"Dossier vide : glisse des fichiers ou des dossiers ici depuis le PC.":"Dossier vide.";
+  const info=`<div class="adm-info">${ADM.clip?`Presse-papiers : ${plural(ADM.clip.ids.length,"élément","éléments")} (${ADM.clip.couper?"couper":"copier"}) · `:""}${S.length?plural(S.length,"élément sélectionné","éléments sélectionnés"):plural(items.length,"élément","éléments")}${ADM.envoi?` · <b>${esc(ADM.envoi)}</b>`:""} · double-clic pour ouvrir · clic droit pour le menu</div>`;
+  const install=ADM.err&&/pas encore installée|Secrets Microsoft|complement-v22/.test(ADM.err);
+  return tete+(ADM.err?`<div class="box ${install?"warn":"warn"}"><b>${install?"Il reste une installation":"Problème"}</b><span class="note">${esc(ADM.err)}</span>${install?"":`<button class="btn sm" data-adma="recharger">Réessayer</button>`}</div>`:"")
+    +(!ADM.err&&ADM.items&&!ADM.items.length&&!ADM.chemin&&mod?`<div class="box"><b>Dossier Administratif vide</b><span class="note">Je crée l'arborescence de départ (dossier RH : ADAO Elia Alternante, Autorisation de travail, Convention collective, Documents du personnel, Fiche de poste Type, Modèles Contrats-Attestation-Promesse d'embauche, Mutuelle, Saisies sur salaire, Sortie-Licenciement) ?</span><div><button class="btn sm pri" data-adma="depart">Créer l'arborescence de départ</button></div></div>`:"")
+    +`<div class="adm-win" data-admzone>${barre}${fil}<div class="adm-split"><nav class="adm-tree" aria-label="Dossiers"><div class="adm-tn${ADM.chemin===""?" on":""}" style="--n:0"><span class="adm-tw"></span><button class="adm-tl" data-admgo="" data-admdrop="">${admIco({dossier:true,id:"",nom:""})}Administratif</button></div>${arbre("")}</nav>
+    <div class="adm-list" data-admdrop="${ADM.res?"":esc(ADM.chemin)}" data-admfond><table><thead><tr><th><button class="adm-th" data-admtri="nom">Nom${ADM.tri==="nom"?" ▾":""}</button></th><th><button class="adm-th" data-admtri="date">Modifié le${ADM.tri==="date"?" ▾":""}</button></th><th>Par</th><th class="num">Taille</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="wrap adm-vide">${vide}</td></tr>`}</tbody></table></div></div>${info}</div>`}
+function admDemandes(dem){const T={document:"Document",conge:"Congé",absence:"Absence",autre:"Autre"},mod=admPeutModif();
+  if(!dem.length)return `<div class="empty">Aucune demande pour l'instant. Les salariés en font depuis leur espace (attestation, duplicata de fiche de paie, congé, absence).</div>`;
+  return `<div class="scroll"><table><thead><tr><th>Reçue</th><th>Salarié</th><th>Demande</th><th>Détail</th><th>Statut</th><th></th></tr></thead><tbody>${dem.map(d=>`<tr><td>${ft(d.at)}</td><td class="wrap"><b>${esc(d.nom||d.email)}</b><div class="note">${esc(d.email||"")}</div></td><td>${esc(T[d.type]||d.type)}</td>
+    <td class="wrap">${esc(d.texte||"")}${d.du?`<div class="note">${d.au&&d.au!==d.du?"du "+fkl(d.du)+" au "+fkl(d.au):"le "+fkl(d.du)}</div>`:""}${d.reponse?`<div class="note">Réponse : ${esc(d.reponse)}</div>`:""}</td>
+    <td><span class="pill ${d.statut==="nouvelle"?"warn":d.statut==="refusee"?"bad":"ok"}">${d.statut==="nouvelle"?"nouvelle":d.statut==="refusee"?"refusée":"traitée"}</span></td>
+    <td>${mod&&d.statut==="nouvelle"?`<button class="btn xs pri" data-admdem="${esc(d.id)}|traitee">Traitée…</button> <button class="btn xs" data-admdem="${esc(d.id)}|refusee">Refuser…</button>`:""}</td></tr>`).join("")}</tbody></table></div>
+    <p class="note">Un congé accepté se pose ensuite dans le planning (absence de la personne), comme d'habitude.</p>`}
+function admHistorique(){const J=Object.values(gt("admjournal")).sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,200);
+  if(!J.length)return `<div class="empty">Rien pour l'instant : chaque dépôt, déplacement, suppression ou compte créé s'inscrit ici.</div>`;
+  const det=j=>esc(j.chemin||j.de&&(j.de+" → "+j.en)||(j.n!=null?plural(j.n,"élément","éléments")+(j.vers?" vers "+j.vers:""):"")||j.email||"");
+  return `<div class="scroll"><table><thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Détail</th></tr></thead><tbody>${J.map(j=>`<tr><td>${ft(j.at)}</td><td>${esc(j.par||"")}</td><td>${esc(j.action||"")}</td><td class="wrap">${det(j)}</td></tr>`).join("")}</tbody></table></div><p class="note">Une suppression part dans la corbeille du site SharePoint (récupérable environ 3 mois).</p>`}
+// actions
+const admRes=(r,ok)=>{const L=r.resultats||[],ko=L.filter(x=>!x.ok);if(ko.length)toast(`${plural(L.length-ko.length,"élément","éléments")} ${ok} ; ${ko.length} refusé(s) : ${ko[0].erreur}`);else toast(`${plural(L.length,"élément","éléments")} ${ok}.`)};
+async function admAct(a){const S=admSel(),un=S.length===1?S[0]:null;
+  try{
+    if(a==="recharger")return admCharger(ADM.chemin,true);
+    if(a==="deposer"||a==="deposerdos")return admChoisir(a==="deposerdos");
+    if(a==="finrech"){ADM.res=null;ADM.q="";ADM.sel=new Set();return RENDER()}
+    if(a==="depart"){toast("Création des dossiers…");await admFn("arbo_depart");ADM.arbre={};return admCharger("")}
+    if(a==="nouveau")return admNom("Nouveau dossier","Nouveau dossier",async nom=>{const it=await admFn("creer_dossier",{chemin:ADM.chemin,nom});await admCharger(ADM.chemin);ADM.sel=new Set([it.id]);delete ADM.arbre[ADM.chemin];admArbre(ADM.chemin);RENDER()});
+    if(a==="renommer"&&un)return admNom("Renommer",un.nom,async nom=>{if(nom===un.nom)return;await admFn("renommer",{id:un.id,nom});if(ADM.res){ADM.res=null;ADM.q=""}await admCharger(ADM.chemin,true);admArbre(ADM.chemin)});
+    if((a==="couper"||a==="copier")&&S.length){ADM.clip={ids:S.map(x=>x.id),noms:S.map(x=>x.nom),couper:a==="couper",de:ADM.chemin};toast(`${plural(S.length,"élément","éléments")} ${a==="couper"?"coupé(s)":"copié(s)"} : ouvre le dossier voulu puis « Coller ».`);return RENDER()}
+    if(a==="coller"&&ADM.clip)return admColler(ADM.chemin);
+    if(a==="supprimer"&&S.length){const p=openModal(`<h3>Supprimer ${S.length>1?plural(S.length,"élément","éléments"):"« "+esc(S[0].nom)+" »"} ?</h3><p class="note">${S.some(x=>x.dossier)?"Un dossier part avec tout son contenu. ":""}Ça part dans la corbeille du site SharePoint : récupérable environ 3 mois.</p><div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm dang" data-ok>Supprimer</button></div>`);
+      p.querySelector("[data-ok]").onclick=async()=>{closeFloat();try{admRes(await admFn("supprimer",{ids:S.map(x=>x.id)}),"mis à la corbeille");if(ADM.res){ADM.res=null;ADM.q=""}ADM.clip=null;await admCharger(ADM.chemin);admArbre(ADM.chemin)}catch(e){toast(e.message)}};return}
+    if((a==="ouvrir"||a==="telecharger")&&un&&!un.dossier){const w=window.open("","_blank");const r=await admFn("lien",{id:un.id});const u=a==="ouvrir"?(r.apercu||r.web||r.telecharger):r.telecharger;if(w)w.location=u;else location.href=u;return}
+    if(a==="echeance"&&un){const m=admMeta(un.id);const p=openModal(`<h3>Échéance de « ${esc(un.nom)} »</h3><p class="note">Assurance, titre de séjour, contrat… Une alerte apparaît en haut 30 jours avant.</p><label>Date<input type="date" id="ae-d" value="${esc(m.ech||"")}"></label><div class="acts"><button class="btn sm" data-x>Annuler</button>${m.ech?`<button class="btn sm dang" data-del>Retirer</button>`:""}<button class="btn sm pri" data-ok>Enregistrer</button></div>`);
+      const save=v=>{closeFloat();gput("admmeta",un.id,{...admMeta(un.id),nom:un.nom,chemin:(un.chemin||(ADM.chemin?ADM.chemin+"/":"")+un.nom),ech:v||null})};
+      p.querySelector("[data-ok]").onclick=()=>save(p.querySelector("#ae-d").value);const d=p.querySelector("[data-del]");if(d)d.onclick=()=>save(null);return}
+  }catch(e){toast(e.message)}}
+function admNom(titre,val,fn){const p=openModal(`<h3>${esc(titre)}</h3><label>Nom<input id="an-n" value="${esc(val)}" maxlength="120"></label><div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" data-ok>OK</button></div>`);
+  const i=p.querySelector("#an-n");const e=i.value.lastIndexOf(".");i.setSelectionRange(0,e>0&&!/^Nouveau dossier/.test(val)?e:i.value.length);
+  const ok=async()=>{const v=i.value.trim();if(!v){toast("Donne un nom.");return}closeFloat();try{await fn(v)}catch(x){toast(x.message)}};
+  p.querySelector("[data-ok]").onclick=ok;i.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();ok()}}}
+async function admColler(vers){const c=ADM.clip;if(!c)return;
+  try{const r=await admFn(c.couper?"deplacer":"copier",{ids:c.ids,vers});admRes(r,c.couper?"déplacé(s)":"copié(s)"+(c.ids.length?" (la copie d'un gros dossier peut prendre quelques secondes)":""));if(c.couper)ADM.clip=null;
+    ADM.arbre={};await admCharger(ADM.chemin);if(!c.couper)setTimeout(()=>admCharger(ADM.chemin,true),2500)}catch(e){toast(e.message)}}
+async function admDeplacer(ids,vers,copie){try{const r=await admFn(copie?"copier":"deplacer",{ids,vers});admRes(r,copie?"copié(s)":"déplacé(s) dans « "+(vers.split("/").pop()||"Administratif")+" »");ADM.arbre={};await admCharger(ADM.chemin)}catch(e){toast(e.message)}}
+// dépôt de fichiers (et de dossiers entiers) depuis le PC
+const b64=buf=>{let s="";const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+async function admEnvoyer(liste,base){ // liste : [{f:File, rel:"sous/dossier"}]
+  if(!liste.length)return;if(!admPeutModif()){toast("Lecture seule : pas de dépôt possible.");return}
+  let ok=0,ko=[];
+  for(let i=0;i<liste.length;i++){const {f,rel}=liste[i],ch=[base,rel].filter(Boolean).join("/");ADM.envoi=`Envoi ${i+1}/${liste.length} : ${f.name}`;if(VIEW==="adm")RENDER();
+    try{if(f.size<=3500000)await admFn("deposer",{chemin:ch,nom:f.name,type:f.type||"application/octet-stream",contenu:b64(await f.arrayBuffer())});
+      else{const s=await admFn("session_envoi",{chemin:ch,nom:f.name}),T=3276800;
+        for(let a=0;a<f.size;a+=T){const e=Math.min(f.size,a+T);const r=await fetch(s.url,{method:"PUT",headers:{"Content-Range":`bytes ${a}-${e-1}/${f.size}`},body:f.slice(a,e)});if(!r.ok&&r.status!==202)throw new Error("SharePoint "+r.status);
+          ADM.envoi=`Envoi ${i+1}/${liste.length} : ${f.name} (${Math.round(e/f.size*100)} %)`;if(VIEW==="adm")RENDER()}}
+      ok++}catch(e){ko.push(f.name+" : "+e.message)}}
+  ADM.envoi=null;toast(ko.length?`${ok} déposé(s), ${ko.length} en échec — ${ko[0]}`:`${plural(ok,"fichier déposé","fichiers déposés")}.`);ADM.arbre={};await admCharger(ADM.chemin)}
+async function admLireDepot(dt){const out=[],entries=[...dt.items||[]].map(x=>x.webkitGetAsEntry&&x.webkitGetAsEntry()).filter(Boolean);
+  if(!entries.length){[...dt.files].forEach(f=>out.push({f,rel:""}));return out}
+  const lireDos=d=>new Promise(r=>{const rd=d.createReader(),all=[];const suite=()=>rd.readEntries(es=>{if(!es.length)return r(all);all.push(...es);suite()},()=>r(all));suite()});
+  const fichier=e=>new Promise((r,j)=>e.file(r,j));
+  const marche=async(e,rel)=>{if(out.length>500)return;if(e.isFile){if(!/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(e.name)&&!/^~\$/.test(e.name))out.push({f:await fichier(e),rel})}else if(e.isDirectory){for(const c of await lireDos(e))await marche(c,rel?rel+"/"+e.name:e.name)}};
+  for(const e of entries)await marche(e,"");return out}
+// menu clic droit
+function admMenu(x,y){const S=admSel(),mod=admPeutModif(),un=S.length===1?S[0]:null;
+  const L=[un&&un.dossier?["ouvrirdos","Ouvrir"]:null,un&&!un.dossier?["ouvrir","Ouvrir (aperçu)"]:null,un&&!un.dossier?["telecharger","Télécharger"]:null,
+    mod&&S.length&&!ADM.res?["couper","Couper"]:null,S.length?["copier","Copier"]:null,mod&&ADM.clip&&!ADM.res?["coller","Coller"+(un&&un.dossier?" dans ce dossier":"")]:null,
+    mod&&un?["renommer","Renommer"]:null,mod&&un&&!un.dossier?["echeance","Échéance…"]:null,mod&&!S.length&&!ADM.res?["nouveau","Nouveau dossier"]:null,mod&&S.length?["supprimer","Supprimer"]:null].filter(Boolean);
+  if(!L.length)return;const p=openPop(null,`<div class="adm-menu">${L.map(([k,t])=>`<button data-admm="${k}"${k==="supprimer"?' class="dang"':""}>${t}</button>`).join("")}${mod&&S.length&&S.every(z=>z.dossier)?`<div class="adm-pal">${ADM_COLS.map((c,i)=>`<button style="--fc:${c}" data-admcol="${i}" aria-label="Couleur ${i+1}"></button>`).join("")}</div>`:""}</div>`);
+  p.classList.add("adm-pop");p.style.left=Math.min(x,innerWidth-p.offsetWidth-8)+"px";p.style.top=Math.min(y,innerHeight-p.offsetHeight-8)+"px";
+  p.onclick=e=>{const b=e.target.closest("[data-admm]");if(!b)return;const k=b.dataset.admm;closeFloat();
+    if(k==="ouvrirdos")return admCharger((un.chemin||(ADM.chemin?ADM.chemin+"/":"")+un.nom));if(k==="coller"&&un&&un.dossier)return admColler((ADM.chemin?ADM.chemin+"/":"")+un.nom);admAct(k)}}
+function admCouleur(i){const S=admSel().filter(x=>x.dossier);if(!S.length)return;closeFloat();gputMany(S.map(x=>({type:"admmeta",id:x.id,data:{...admMeta(x.id),nom:x.nom,c:+i}})))}
+let admDrag=null,admDernier=null;
+document.addEventListener("click",e=>{if(VIEW!=="adm")return;const t=e.target,q=s=>t.closest(s);let el;
+  if(el=q("[data-admcol]")){admCouleur(el.dataset.admcol);return}
+  if(popEl&&popEl.contains(t))return;
+  if(el=q("[data-admtab]")){ADM.onglet=el.dataset.admtab;RENDER();if(ADM.onglet!=="docs")pull().then(RENDER);return} // demandes et historique : relus à l'ouverture
+  if(el=q("[data-adma]")){admAct(el.dataset.adma);return}
+  if(el=q("[data-admtri]")){ADM.tri=el.dataset.admtri;RENDER();return}
+  if(el=q("[data-admtw]")){const c=el.dataset.admtw;if(ADM.ouverts.has(c))ADM.ouverts.delete(c);else{ADM.ouverts.add(c);if(!ADM.arbre[c])admArbre(c)}RENDER();return}
+  if(el=q("[data-admgo]")){admCharger(el.dataset.admgo);return}
+  if(el=q("[data-admdem]")){const [id,st]=el.dataset.admdem.split("|"),d=gid("demande",id);if(!d)return;
+    const p=openModal(`<h3>${st==="refusee"?"Refuser":"Marquer traitée"} la demande de ${esc(d.nom||d.email)}</h3><label>Réponse visible dans son espace (facultatif)<input id="dm-r" maxlength="300" placeholder="${st==="refusee"?"Motif":"Ex. : attestation déposée dans tes documents"}"></label><div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" data-ok>Valider</button></div>`);
+    p.querySelector("[data-ok]").onclick=()=>{const r=p.querySelector("#dm-r").value.trim();closeFloat();gput("demande",id,{...d,statut:st,reponse:r||null,traite_le:new Date().toISOString()})};return}
+  const it=q("tr[data-adi]");
+  // double-clic repéré ici : la liste est redessinée entre les deux clics, le navigateur ne le compte pas toujours
+  const dbl=it&&admDernier&&admDernier.id===it.dataset.adi&&performance.now()-admDernier.t<500;if(it)admDernier=dbl?null:{id:it.dataset.adi,t:performance.now()};
+  if(it&&dbl){const x=(ADM.res||ADM.items||[]).find(i=>i.id===it.dataset.adi);if(x){if(x.dossier)admCharger(x.chemin||(ADM.chemin?ADM.chemin+"/":"")+x.nom);else{ADM.sel=new Set([x.id]);admAct("ouvrir")}}return}
+  if(it){const id=it.dataset.adi,L=[...document.querySelectorAll("tr[data-adi]")].map(r=>r.dataset.adi);
+    if(e.shiftKey&&ADM.ancre&&L.includes(ADM.ancre)){const [a,b]=[L.indexOf(ADM.ancre),L.indexOf(id)].sort((x,y)=>x-y);ADM.sel=new Set(L.slice(a,b+1))}
+    else if(e.ctrlKey||e.metaKey){ADM.sel.has(id)?ADM.sel.delete(id):ADM.sel.add(id);ADM.ancre=id}else{ADM.sel=new Set([id]);ADM.ancre=id}
+    RENDER();const n=document.querySelector(`tr[data-adi="${CSS.escape(id)}"]`);n&&n.focus({preventScroll:true});return}
+  if(q("[data-admfond]")&&!q("thead")&&ADM.sel.size){ADM.sel=new Set();RENDER()}});
+document.addEventListener("contextmenu",e=>{if(VIEW!=="adm"||!e.target.closest("[data-admzone]")||e.target.closest("input"))return;e.preventDefault();
+  const it=e.target.closest("tr[data-adi]");if(it&&!ADM.sel.has(it.dataset.adi)){ADM.sel=new Set([it.dataset.adi]);ADM.ancre=it.dataset.adi;RENDER()}if(!it&&e.target.closest("[data-admfond]")&&ADM.sel.size){ADM.sel=new Set();RENDER()}
+  admMenu(e.clientX,e.clientY)});
+document.addEventListener("keydown",e=>{if(VIEW!=="adm"||popEl||e.target.closest&&e.target.closest("input,textarea,select"))return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey;
+  if(c&&k==="a"&&ADM.items){e.preventDefault();ADM.sel=new Set((ADM.res||ADM.items).map(x=>x.id));RENDER();return}
+  if(!admPeutModif()&&!(c&&k==="c"))return;
+  if(c&&k==="c"&&ADM.sel.size){e.preventDefault();admAct("copier")}else if(c&&k==="x"&&ADM.sel.size){e.preventDefault();admAct("couper")}else if(c&&k==="v"&&ADM.clip){e.preventDefault();admAct("coller")}
+  else if(k==="f2"&&ADM.sel.size===1){e.preventDefault();admAct("renommer")}else if(k==="delete"&&ADM.sel.size){e.preventDefault();admAct("supprimer")}
+  else if(k==="enter"&&ADM.sel.size===1){const x=admSel()[0];if(x){e.preventDefault();x.dossier?admCharger(x.chemin||(ADM.chemin?ADM.chemin+"/":"")+x.nom):admAct("ouvrir")}}
+  else if(k==="backspace"&&ADM.chemin&&!ADM.res){e.preventDefault();admCharger(ADM.chemin.split("/").slice(0,-1).join("/"))}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches&&e.target.matches("[data-admq]")){e.preventDefault();const v=e.target.value.trim();ADM.q=v;if(v.length<2){ADM.res=null;RENDER();return}
+  admFn("chercher",{q:v}).then(r=>{ADM.res=r.elements;ADM.sel=new Set();RENDER()}).catch(x=>toast(x.message))}});
+// sélecteurs de fichiers gardés hors de la page : un rafraîchissement pendant que la fenêtre de choix est ouverte ne perd pas la sélection
+function admChoisir(dossier){let i=document.getElementById(dossier?"adm-updir":"adm-up");
+  if(!i){i=document.createElement("input");i.type="file";i.id=dossier?"adm-updir":"adm-up";i.hidden=true;if(dossier)i.webkitdirectory=true;else i.multiple=true;document.body.appendChild(i);
+    i.addEventListener("change",()=>{const vers=i._vers,L=[...i.files].map(f=>({f,rel:dossier?(f.webkitRelativePath||"").split("/").slice(0,-1).join("/"):""}));i.value="";admEnvoyer(L,vers)})}
+  i._vers=ADM.chemin;i.click()}
+// glisser-déposer : éléments de la liste vers un dossier (Ctrl = copier), fichiers et dossiers du PC vers le dossier ouvert ou un dossier visé
+document.addEventListener("dragstart",e=>{if(VIEW!=="adm")return;const it=e.target.closest&&e.target.closest("tr[data-adi]");if(!it)return;if(!ADM.sel.has(it.dataset.adi)){ADM.sel=new Set([it.dataset.adi])}
+  admDrag=[...ADM.sel];e.dataTransfer.setData("text/x-afer-adm",admDrag.join(","));e.dataTransfer.effectAllowed="copyMove"});
+document.addEventListener("dragend",()=>{admDrag=null;document.querySelectorAll(".adm-cible").forEach(x=>x.classList.remove("adm-cible"))});
+document.addEventListener("dragover",e=>{if(VIEW!=="adm"||!admPeutModif())return;const z=e.target.closest&&e.target.closest("[data-admdrop]");if(!z)return;
+  const fichiers=[...(e.dataTransfer.types||[])].includes("Files");if(!fichiers&&!admDrag)return;e.preventDefault();e.dataTransfer.dropEffect=admDrag&&!(e.ctrlKey||e.metaKey)?"move":"copy";
+  document.querySelectorAll(".adm-cible").forEach(x=>x!==z&&x.classList.remove("adm-cible"));z.classList.add("adm-cible")});
+document.addEventListener("dragleave",e=>{const z=e.target.closest&&e.target.closest("[data-admdrop]");if(z&&!z.contains(e.relatedTarget))z.classList.remove("adm-cible")});
+document.addEventListener("drop",async e=>{if(VIEW!=="adm")return;const z=e.target.closest&&e.target.closest("[data-admdrop]");if(!z)return;e.preventDefault();z.classList.remove("adm-cible");if(!admPeutModif())return;
+  const vers=z.dataset.admdrop;
+  if(admDrag){const ids=admDrag.filter(id=>{const x=(ADM.items||[]).find(i=>i.id===id);return x&&(ADM.chemin?ADM.chemin+"/":"")+x.nom!==vers});admDrag=null;
+    if(!ids.length||(vers===ADM.chemin&&!(e.ctrlKey||e.metaKey)))return;admDeplacer(ids,vers,e.ctrlKey||e.metaKey);return}
+  const L=await admLireDepot(e.dataTransfer);admEnvoyer(L,vers)});
+
+/* ---------- 10. Accès et comptes (V22) : Djalil seul ---------- */
+const ACC_MOD=[["dash","Tableau de bord"],["plan","Planning (et QG 3D)"],["res","Personnel et matériel"],["cli","Clients"],["admin","Administratif"]];
+const ACC_LV=["Aucun","Voir","Modifier"];
+const ACC={liste:null,err:"",charge:false};
+async function accCharger(){ACC.charge=true;try{const r=await admFn("comptes");ACC.liste=r.comptes;ACC.moi=r.moi;ACC.err=""}catch(e){ACC.err=e.message;ACC.liste=ACC.liste||[]}ACC.charge=false;if(VIEW==="acces")RENDER()}
+const persNom=id=>{const r=RES[id]||RES["p:"+id];return r?r.nom:id};
+function vAcces(){if(!MOI.admin)return `<div class="empty">Réservé à l'administrateur.</div>`;
+  if(ACC.liste==null&&!ACC.charge)setTimeout(accCharger,0);
+  const L=ACC.liste||[];
+  return `<div class="topline"><div><h2>Accès et comptes</h2><p>Chaque personne se connecte avec son mail et son mot de passe. Elle a toujours son espace (son planning, ses documents) ; ici tu choisis en plus quelles fenêtres de la gestion elle voit ou modifie. La base vérifie ces droits elle-même.</p></div>
+    <div class="tools"><button class="btn sm pri" data-accnew>+ Ajouter une personne</button></div></div>
+  ${ACC.err?`<div class="box warn"><b>${/pas encore installée|complement-v22/.test(ACC.err)?"Il reste une installation":"Problème"}</b><span class="note">${esc(ACC.err)}</span></div>`:""}
+  <div class="scroll"><table class="acc"><thead><tr><th>Compte</th><th>Tout (comme toi)</th>${ACC_MOD.map(([,t])=>`<th>${esc(t)}</th>`).join("")}<th>Son espace</th><th></th></tr></thead><tbody>
+  ${L.map(c=>{const moi=c.user_id===ACC.moi;return `<tr class="${c.actif?"":"acc-off"}"><td class="wrap"><b>${esc(c.nom||c.email)}</b>${moi?` <span class="pill neu">toi</span>`:""}<div class="note">${esc(c.email)}${c.derniere?" · vu "+ft(c.derniere):" · jamais connecté"}</div>${c.actif?"":`<span class="pill bad">désactivé</span>`}</td>
+    <td><label class="acc-sw"><input type="checkbox" data-accadm="${esc(c.user_id)}" ${c.admin?"checked":""} ${moi?"disabled":""}><span>${c.admin?"Oui":"Non"}</span></label></td>
+    ${ACC_MOD.map(([m])=>c.admin?`<td><span class="acc-lv l2">Tout</span></td>`:`<td><button class="acc-lv l${(c.droits||{})[m]||0}" data-acclv="${esc(c.user_id)}|${m}">${ACC_LV[(c.droits||{})[m]||0]}</button></td>`).join("")}
+    <td class="wrap">${c.personne?`Planning de <b>${esc(persNom(c.personne))}</b>`:`<span class="note">pas de planning</span>`}<div class="note" title="${esc(c.dossier||"")}">${c.dossier?"Documents : "+esc(c.dossier.split("/").pop()):"pas de dossier de documents"}</div></td>
+    <td><button class="btn xs" data-accedit="${esc(c.user_id)}">Modifier…</button></td></tr>`}).join("")||`<tr><td colspan="${ACC_MOD.length+4}" class="wrap">${ACC.charge?"Chargement…":"Aucun compte."}</td></tr>`}</tbody></table></div>
+  <p class="note">Lien à donner à chacun : <b>${esc(new URL("espace.html",location.href).href)}</b> (mail + mot de passe). Devis et factures, Comptabilité, Rentabilité et Chantiers SDB restent réservés aux comptes « Tout » (prix).</p>`}
+async function accMaj(uid,patch,msg){try{await admFn("compte_maj",{user_id:uid,...patch});if(msg)toast(msg);await accCharger()}catch(e){toast(e.message);accCharger()}}
+function accPop(c){const pers=resList(r=>r.t==="personne"&&r.actif).sort((a,b)=>a.nom.localeCompare(b.nom,"fr"));
+  const dosAuto=pid=>{const r=RES[pid];if(!r)return"";const d=r.d||{};return "RH/Documents du personnel/"+[String(d.Nom||"").toUpperCase(),d["Prénom"]||""].filter(Boolean).join(" ").trim()};
+  const p=openModal(`<h3>${c?esc(c.nom||c.email):"Ajouter une personne"}</h3>
+    ${c?`<p class="note">${esc(c.email)}</p>`:`<label>Adresse mail<input id="ac-m" type="email" maxlength="120" placeholder="prenom@aferfrance.com"></label>`}
+    <label>Nom affiché<input id="ac-n" maxlength="80" value="${esc(c?c.nom||"":"")}"></label>
+    <label>Sa fiche Personnel (pour son planning)<select id="ac-p"><option value="">— aucune —</option>${pers.map(r=>`<option value="${esc(r.id.replace(/^p:/,""))}" ${c&&("p:"+c.personne===r.id||c.personne===r.id)?"selected":""}>${esc(r.nom)}</option>`).join("")}</select></label>
+    <label>Son dossier de documents (dans Administratif)<input id="ac-d" maxlength="200" value="${esc(c?c.dossier||"":"")}" placeholder="RH/Documents du personnel/NOM Prénom"></label>
+    <p class="note">Dans ce dossier, je crée « Fiches de paie », « Contrat » et « Autres documents ». Tout ce qu'on y range apparaît dans son espace, et seulement dans le sien.</p>
+    <div class="acts">${c&&c.user_id!==ACC.moi?`<button class="btn sm" data-mdp>Mot de passe provisoire</button><button class="btn sm ${c.actif?"dang":""}" data-act>${c.actif?"Désactiver le compte":"Réactiver le compte"}</button>`:""}<span style="flex:1"></span><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" data-ok>${c?"Enregistrer":"Créer le compte"}</button></div>`);
+  const sp=p.querySelector("#ac-p"),sd=p.querySelector("#ac-d"),sn=p.querySelector("#ac-n");
+  sp.onchange=()=>{const id="p:"+sp.value;if(sp.value&&!sd.value.trim())sd.value=dosAuto(id);if(sp.value&&!sn.value.trim())sn.value=persNom(id)};
+  p.querySelector("[data-ok]").onclick=async()=>{const v={nom:sn.value.trim(),personne:sp.value||null,dossier:sd.value.trim()||null};
+    if(c){closeFloat();return accMaj(c.user_id,v,"Enregistré.")}
+    const email=p.querySelector("#ac-m").value.trim();if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)){toast("Adresse mail invalide.");return}
+    const b=p.querySelector("[data-ok]");b.disabled=true;
+    try{const r=await admFn("compte_creer",{email,...v,droits:{}});closeFloat();accMdpPop(email,r.motDePasse,r.existant);accCharger()}catch(e){b.disabled=false;toast(e.message)}};
+  const m=p.querySelector("[data-mdp]");if(m)m.onclick=async()=>{try{const r=await admFn("compte_mdp",{user_id:c.user_id});closeFloat();accMdpPop(c.email,r.motDePasse,false)}catch(e){toast(e.message)}};
+  const a=p.querySelector("[data-act]");if(a)a.onclick=()=>{closeFloat();accMaj(c.user_id,{actif:!c.actif},c.actif?"Compte désactivé : il ne peut plus se connecter.":"Compte réactivé.")}}
+function accMdpPop(email,mdp,existant){const lien=new URL("espace.html",location.href).href;
+  const txt=existant?`Ce compte existait déjà : son mot de passe actuel ne change pas.`:`Bonjour,\n\nTon espace AFER est prêt : ${lien}\nIdentifiant : ${email}\nMot de passe provisoire : ${mdp}\n\nChange-le à la première connexion (rubrique « Mon compte »).`;
+  const p=openModal(`<h3>${existant?"Compte rattaché":"Compte créé"}</h3>${existant?`<p>${esc(txt)}</p>`:`<p class="note">Le mot de passe provisoire ne sera plus affiché ensuite. Envoie ce message à la personne (SMS ou mail) :</p><textarea id="am-t" rows="8" readonly>${esc(txt)}</textarea>`}
+    <div class="acts">${existant?"":`<button class="btn sm" data-cp>Copier le message</button>`}<button class="btn sm pri" data-x>Fermer</button></div>`);
+  const cp=p.querySelector("[data-cp]");if(cp)cp.onclick=()=>{navigator.clipboard.writeText(txt).then(()=>toast("Message copié."),()=>{p.querySelector("#am-t").select();toast("Sélectionné : fais Ctrl+C.")})}}
+document.addEventListener("click",e=>{if(VIEW!=="acces")return;const t=e.target;let el;
+  if(t.closest("[data-accnew]")){accPop(null);return}
+  if(el=t.closest("[data-accedit]")){const c=(ACC.liste||[]).find(x=>x.user_id===el.dataset.accedit);if(c)accPop(c);return}
+  if(el=t.closest("[data-acclv]")){const [uid,m]=el.dataset.acclv.split("|"),c=(ACC.liste||[]).find(x=>x.user_id===uid);if(!c)return;const d={...(c.droits||{})};d[m]=((d[m]||0)+1)%3;if(!d[m])delete d[m];c.droits=d;RENDER();accMaj(uid,{droits:d})}});
+document.addEventListener("change",e=>{const i=e.target.closest&&e.target.closest("[data-accadm]");if(!i)return;const uid=i.dataset.accadm,on=i.checked;
+  admFn("compte_admin",{user_id:uid,admin:on}).then(()=>{toast(on?"Accès à tout donné.":"Accès à tout retiré.");accCharger()}).catch(x=>{toast(x.message);accCharger()})});
+
+const VIEWS={dash:vDash,plan:vPlan,renta:vRenta,devis:vDevis,compta:vCompta,res:vRes,cli:vCli,sync:vSync,adm:vAdm,acces:vAcces};
+const TITRES={dash:"Tableau de bord",plan:"Planning global",renta:"Rentabilité",devis:"Devis et factures",compta:"Comptabilité",res:"Personnel et matériel",cli:"Clients",sync:"Synchronisation",adm:"Administratif",acces:"Accès et comptes",qg:"QG 3D"};
+// V22 : fenêtre → droit nécessaire (les autres fenêtres : comptes « Tout » seulement)
+const VUE_DROIT={dash:"dash",plan:"plan",qg:"plan",res:"res",cli:"cli",adm:"admin"};
+const vueOk=v=>MOI.admin||(VUE_DROIT[v]&&peut(VUE_DROIT[v]));
+const premiereVue=()=>["dash","plan","res","cli","adm"].find(vueOk)||"adm";
 function RENDER(){if(!C)return;buildAll();renderAlerts();
   if(VIEW==="sdb")return;
   if(popEl){needRender=true;return} // une fenêtre est ouverte : on redessine en la fermant
@@ -2718,11 +3012,11 @@ function setView(v){VIEW=v;closeFloat();
   document.querySelectorAll(".nav[data-view]").forEach(b=>{if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
   $("#v-main").hidden=v==="sdb";$("#v-sdb").hidden=v!=="sdb";document.title=(v==="sdb"?"Chantiers SDB":TITRES[v])+" · Gestion AFER";
   if(v!=="sdb"){$("#v-main").scrollTop=0;RENDER()}else renderAlerts()}
-function go(v){if(v==="sdb")return openSdb(null);SEL=null;$("#detail").innerHTML="";active=v==="plan"?active:null;history.replaceState(null,"",v==="dash"?location.pathname:"#"+v);setView(v)}
-function route(h){if(h==="sdb"||h.startsWith("sdb="))return openSdb(decodeURIComponent(h.slice(4))||null);setView(VIEWS[h]?h:"dash")}
+function go(v){if(v==="sdb"&&MOI.admin)return openSdb(null);if(!vueOk(v))v=premiereVue();SEL=null;$("#detail").innerHTML="";active=v==="plan"?active:null;history.replaceState(null,"",v==="dash"?location.pathname:"#"+v);setView(v)}
+function route(h){if((h==="sdb"||h.startsWith("sdb="))&&MOI.admin)return openSdb(decodeURIComponent(h.slice(4))||null);const v=h.split("=")[0];setView((VIEWS[v]||v==="qg")&&vueOk(v)?v:premiereVue())}
 // L'appli SDB est chargée une fois dans le cadre, puis gardée : on repasse d'un onglet à l'autre sans recharger.
 let frame=null,frameReady=false,pending=null;
-function openSdb(ch){SEL=null;$("#detail").innerHTML="";
+function openSdb(ch){if(!MOI.admin){toast("Le suivi détaillé des chantiers SDB est réservé aux comptes « Tout ».");return}SEL=null;$("#detail").innerHTML="";
   if(!frame){frame=document.createElement("iframe");frame.title="Chantiers SDB";frame.allow="clipboard-write; fullscreen";
     frame.src="./?sdb=1"+(ch?"&ch="+encodeURIComponent(ch):"");$("#v-sdb").appendChild(frame)}
   else if(ch){if(frameReady)frame.contentWindow.postMessage({gestion:"ouvrir",ch,tab:"suivi"},location.origin);else pending=ch}
@@ -2737,7 +3031,7 @@ document.addEventListener("click",e=>{const t=e.target;
   if(popEl&&!popEl.contains(t)&&performance.now()-popEl._born>80&&!t.closest("[data-aff],[data-pilot],[data-conge],[data-cell],[data-abs]"))closeFloat(); // une fenêtre ouverte par ce même clic (Devis et factures) reste ouverte
   if(popEl&&popEl.contains(t)&&!t.closest("[data-view]"))return;
   const q=s=>t.closest(s);let el;
-  if(el=q("[data-al]")){const a=ALS[+el.dataset.al];if(!a)return;if(a.go.ch){goPlanChantier(a.go.ch);return}if(a.go.pb)openSdb(a.go.pb);else if(a.go.res){const r=RES[a.go.res];if(r){resTab=r.veh?"vehicule":r.tool?"materiel":r.grp==="bureau"?"bureau":"chantier";selRes=r.id;if(!r.actif)voirSortis=true}go("res")}else if(a.go.view){if(a.go.cpy){CPT.y=a.go.cpy;CPT.t="synth"}go(a.go.view)}return}
+  if(el=q("[data-al]")){const a=ALS[+el.dataset.al];if(!a)return;if(a.go.adm){ADM.onglet=a.go.adm;go("adm");return}if(a.go.ch){goPlanChantier(a.go.ch);return}if(a.go.pb)openSdb(a.go.pb);else if(a.go.res){const r=RES[a.go.res];if(r){resTab=r.veh?"vehicule":r.tool?"materiel":r.grp==="bureau"?"bureau":"chantier";selRes=r.id;if(!r.actif)voirSortis=true}go("res")}else if(a.go.view){if(a.go.cpy){CPT.y=a.go.cpy;CPT.t="synth"}go(a.go.view)}return}
   if(el=q("[data-view]")){closeFloat();go(el.dataset.view);return}
   if(el=q("[data-open]")){openSdb(el.dataset.open);return}
   if(el=q("[data-pb]")){openSdb(el.dataset.pb);return}
