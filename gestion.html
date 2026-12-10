@@ -108,6 +108,7 @@ a{color:var(--turq-ink)}
 .dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--cc);display:inline-block}
 .pill{font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 7px;white-space:nowrap}
 .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.neu{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.pill.plico{padding:0 5px;font-size:11px;vertical-align:1px}.plbox .btn{margin-top:8px;margin-right:6px}
 .hint{font-size:12px;color:var(--muted);margin:0}
 .empty{border:1px dashed var(--line);border-radius:8px;padding:22px;text-align:center;color:var(--muted);background:var(--surface)}
 .why{border-left:3px solid var(--turq);padding:9px 12px;background:var(--surface);border-radius:0 6px 6px 0;font-size:13px;display:grid;gap:3px}
@@ -1871,7 +1872,7 @@ function vDevis(){if(GOK===false)return baseManquante("Devis et factures");
     <select data-dvf="an" aria-label="Année"><option value="">Toutes les années</option>${opts(ans,F.an,false)}</select>
     <input type="search" data-dvq placeholder="Rechercher un n° ou un client…" value="${esc(F.q)}" aria-label="Rechercher"></div>
   <div class="dvsplit"><div class="dvlist"><div class="scroll"><table><thead><tr><th>N°</th><th>Client</th><th>Chantier</th><th>Date</th><th>Statut</th><th class="num">Total HT</th><th class="num">Reste dû</th></tr></thead><tbody>
-    ${rows.length?rows.map((d,k)=>{const i=I.get(d.id),c=CHI[d.chId],jr=String(d.date||""),sep=k===0||String(rows[k-1].date||"")!==jr?`<tr class="dday"><td colspan="7">${esc(jourLong(jr))} · ${plural(rows.filter(x=>String(x.date||"")===jr).length,"document","documents")}</td></tr>`:"";return sep+`<tr class="clk${d.id===DSEL?" sel":""}" data-dvsel="${esc(d.id)}" tabindex="0"><td><b>${d.numero?esc(d.numero):`<span class="ph dim">${d.sdb?"devis SDB sans n°":"n° à l'émission"}</span>`}</b>${d.sdb?' <span class="pill neu">SDB</span>':""}</td>
+    ${rows.length?rows.map((d,k)=>{const i=I.get(d.id),c=CHI[d.chId],jr=String(d.date||""),sep=k===0||String(rows[k-1].date||"")!==jr?`<tr class="dday"><td colspan="7">${esc(jourLong(jr))} · ${plural(rows.filter(x=>String(x.date||"")===jr).length,"document","documents")}</td></tr>`:"";return sep+`<tr class="clk${d.id===DSEL?" sel":""}" data-dvsel="${esc(d.id)}" tabindex="0"><td><b>${d.numero?esc(d.numero):`<span class="ph dim">${d.sdb?"devis SDB sans n°":"n° à l'émission"}</span>`}</b>${d.sdb?' <span class="pill neu">SDB</span>':""}${plPill(d,1)}</td>
       <td class="wrap">${esc((d.client||{}).nom||"")||'<span class="ph dim">client à choisir</span>'}</td><td>${c?esc(c.code):"—"}</td><td>${fkl(d.date)}</td><td><span class="pill ${i.cls}">${esc(i.lab)}</span></td><td class="num">${m2(i.t.ht)}</td><td class="num">${i.reste==null?"—":m2(i.reste)}</td></tr>`}).join(""):`<tr><td colspan="7" class="empty">Aucun document pour ces filtres.</td></tr>`}
     </tbody></table></div></div>
     <aside class="dvside" id="dvside">${sel?dvPanel(sel,all,I.get(sel.id)):`<div class="box"><b>Numérotation</b><div class="note">Devis DEV-AAAA/MM-NNNN : ${maxUsed("devis",all)?"dernier "+maxUsed("devis",all):"aucun"}<br>Factures et avoirs FAC-AAAA-NNNN : ${maxUsed("facture",all)?"dernier "+maxUsed("facture",all):"aucun"}</div><p class="note">Le numéro est donné à l'émission, dans l'ordre. Un document numéroté n'est plus modifiable : on duplique, ou on émet un avoir.</p></div>`}</aside></div>`}
@@ -1890,6 +1891,7 @@ function dvPanel(d,all,i){const kids=all.filter(x=>x.parent===d.id),par=d.parent
       ${(d.client||{}).email&&d.numero?`<a class="btn sm" href="mailto:${esc(d.client.email)}?subject=${encodeURIComponent(titreDoc(d)+" "+d.numero+" · AFER")}">Écrire un mail</a>`:""}</div>
     ${fr||(d.paiements||[]).length?`<div class="dvpays"><b>Paiements</b>${(d.paiements||[]).map((p,k)=>`<div class="kv"><span>${fkl(p.date)} · ${esc(p.mode||"")}</span><span>${m2(cts(p.montant))} <button class="btn xs" data-dvpaydel="${esc(d.id)}|${k}" aria-label="Retirer ce paiement">✕</button></span></div>`).join("")||'<span class="note">Aucun paiement enregistré.</span>'}
       ${i.reste!=null?`<div class="kv tot"><span>Reste dû (TTC)</span><span>${m2(i.reste)}</span></div>`:""}</div>`:""}
+    ${plBox(d)}
     ${par||kids.length?`<div class="dvlinks"><b>Documents liés</b>${par?`<button class="btn xs" data-dvsel="${esc(par.id)}">↑ ${esc(dNum(par))}</button>`:""}${kids.map(k=>`<button class="btn xs" data-dvsel="${esc(k.id)}">${esc(k.numero||"Brouillon "+DT[k.kind].nom.toLowerCase())}</button>`).join("")}</div>`:""}
     ${d.pdf?`<div class="note">PDF figé dans la base${d.emisLe?", émis le "+fkl(d.emisLe):""} ; copié ensuite dans SharePoint (Gestion AFER › Devis et factures).</div>`:d.numero&&!d.sdb?`<div class="note" style="color:var(--warn)">PDF pas encore enregistré : bouton « Télécharger PDF » pour le régénérer.</div><button class="btn xs" data-dvregen="${esc(d.id)}">Enregistrer le PDF</button>`:""}</div>`}
 function dvAfter(){const d=DSEL&&docById(DSEL);const el=$("#dvprev");if(d&&el)fillPrev(el,d,"p"+Date.now())}
@@ -1996,6 +1998,28 @@ async function dvEmettre2(id,d0){if(emitting)return;emitting=true;try{
     if(ED&&ED.id===id){ED.d=d;ED.ro=true;edRender()}toast(`${numero} émis.`+(pdfOk?"":" Le PDF n'a pas pu être enregistré : bouton « Enregistrer le PDF ».")); DSEL=id;RENDER()}
   finally{emitting=false}}
 async function dvRegen(id){const d=gid("doc",id);if(!d||!d.numero)return;try{const r=await rendreDoc({...d,id},true),path=`gestion/doc/${String(d.date).slice(0,4)}/${slug(d.numero)}.pdf`;const {error}=await C.storage.from("fichiers").upload(path,r.pdf,{upsert:true,contentType:"application/pdf"});if(error)throw error;await gput("doc",id,{...d,pdf:path});toast("PDF enregistré.")}catch(e){toast("PDF impossible : "+e.message)}}
+// ---- Pennylane (10/12/2026, maquette A) : bouton « Envoyer à Pennylane » par facture / avoir émis ; fonction Supabase « pennylane »
+// (dépose le PDF figé, Factur-X pour un client société, transmission à la plateforme). État rangé par la fonction : gestion « pennylane », id = id du document.
+const PL_ST={importee:["Rangée dans Pennylane","ok"],transmise:["✓ Transmise","ok"],a_transmettre:["… En cours","warn"],erreur_pa:["✕ Refusée par la plateforme","bad"],rejetee:["✕ Refusée par la plateforme","bad"],erreur:["✕ Erreur","bad"]};
+const plOk=d=>!!d&&!d.sdb&&!!d.numero&&(d.kind==="facture"||d.kind==="avoir");
+function plPill(d,court){if(!plOk(d))return"";const s=gid("pennylane",d.id);if(!s)return court?"":'<span class="pill neu">—</span>';const [l,c]=PL_ST[s.statut]||[s.statut||"?","neu"];
+  return court?` <span class="pill ${c} plico" title="Pennylane : ${esc(l.replace(/^[✓✕…] /,""))}">P${c==="ok"?"✓":c==="bad"?"✕":"…"}</span>`:`<span class="pill ${c}">${esc(l)}</span>`}
+function plBox(d){if(!plOk(d))return"";const s=gid("pennylane",d.id),pro=((d.client||{}).type||"pro")!=="particulier",fait=s&&s.plId,[l,c]=s?PL_ST[s.statut]||[s.statut,"neu"]:["Pas encore envoyée","neu"];
+  const txt=!s?(pro?`Le PDF figé partira tel quel ; Pennylane en fera une facture électronique et la transmettra à ${esc((d.client||{}).nom||"ce client")} par la plateforme.`:"Client particulier : la facture sera rangée dans Pennylane, sans transmission par la plateforme (pas concerné par la facture électronique).")
+    :s.statut==="erreur"?"Pas partie : "+esc(s.erreur||"erreur inconnue"):s.statut==="erreur_pa"?"Importée, mais la transmission a échoué : "+esc(s.erreur||""):s.statut==="a_transmettre"?"Importée ; Pennylane prépare la facture électronique, la transmission se fait à la mise à jour.":s.statut==="importee"?"Rangée dans Pennylane"+(s.importeLe?" le "+fkl(s.importeLe):"")+".":"Transmise par la plateforme"+(s.pa?" (état Pennylane : "+esc(s.pa)+")":"")+".";
+  return`<div class="box plbox"><div class="row2" style="justify-content:space-between"><b>Pennylane</b><span class="pill ${c}">${esc(l)}</span></div><div class="note">${txt}${s&&s.note&&s.statut!=="a_transmettre"?"<br>"+esc(s.note):""}</div>
+    ${!fait?`<button class="btn sm pri" data-plsend="${esc(d.id)}">${s?"Réessayer l'envoi":"Envoyer à Pennylane"}</button>`:s.statut==="erreur_pa"||s.statut==="a_transmettre"?`<button class="btn sm pri" data-plsend="${esc(d.id)}">Retenter la transmission</button>`:""}
+    ${fait?`<button class="btn sm" data-plmaj="${esc(d.id)}">Mettre à jour l'état</button>`:""}</div>`}
+let plBusy=false;
+async function plCall(action,corps){if(needBase())throw new Error("base non installée");const {data,error}=await C.functions.invoke("pennylane",{body:{action,...corps}});
+  if(error){let m=error.message;try{const j=await error.context.json();if(j&&j.erreur)m=j.erreur}catch(e){}if(/Failed to send|non-2xx|FunctionsFetchError|404/.test(m)&&!/Pennylane/.test(m))m="fonction « pennylane » pas encore installée dans Supabase";throw new Error(m)}
+  if(data&&data.erreur)throw new Error(data.erreur);return data}
+async function plEnvoyer(id){if(plBusy)return;const d=gid("doc",id);if(!plOk({...d,id}))return;const s=gid("pennylane",id);
+  if(!(s&&s.plId)&&!confirm(`Envoyer ${d.numero} à Pennylane ?\n\n${((d.client||{}).type||"pro")!=="particulier"?"Pennylane la transmettra au client par la plateforme de facturation électronique. Une fois partie, elle ne s'annule que par un avoir.":"Elle sera rangée dans Pennylane (client particulier, pas de transmission)."}`))return;
+  plBusy=true;toast("Envoi à Pennylane…");try{const r=await plCall("envoyer",{id});(G.pennylane=G.pennylane||{})[id]=r.resultat;const st=r.resultat.statut;
+    toast(st==="transmise"?d.numero+" transmise par Pennylane.":st==="importee"?d.numero+" rangée dans Pennylane.":st==="a_transmettre"?d.numero+" importée ; transmission en cours chez Pennylane.":d.numero+" importée, transmission refusée : voir le cadre Pennylane.")}
+  catch(e){(G.pennylane=G.pennylane||{})[id]={...(gid("pennylane",id)||{}),...(gid("pennylane",id)||{}).plId?{}:{statut:"erreur",erreur:e.message}};toast("Pennylane : "+e.message)}finally{plBusy=false;RENDER()}}
+async function plMaj(ids){try{const r=await plCall("etat",{ids});Object.entries(r.etats||{}).forEach(([k,v])=>(G.pennylane=G.pennylane||{})[k]=v);toast("État Pennylane à jour.")}catch(e){toast("Pennylane : "+e.message)}RENDER()}
 // ---- réglages : numérotation et mentions ----
 function dvSettings(){const all=docsAll(),R=mentionsReg(),cf=(gid("reglage","docs")||{}).confirme;
   const p=openModal(`<h3>Numérotation et mentions</h3><div class="fgrp"><b>Prochain numéro</b>
@@ -2005,7 +2029,10 @@ function dvSettings(){const all=docsAll(),R=mentionsReg(),cf=(gid("reglage","doc
     ${MENT_KEYS.map(([k,lab,qd,rows])=>`<label>${esc(lab)} <small class="note">· ${esc(qd)}</small><textarea data-mn="${k}" rows="${rows}">${esc(R[k])}</textarea></label>`).join("")}
     <button class="btn xs" id="mn-def">Reprendre les textes du modèle FAC-2026-0025</button>
     <label class="chk"><input type="checkbox" id="mn-ok"${cf?" checked":""}> <span>J'ai vérifié ces mentions (obligatoire avant d'émettre une facture)<small class="note">Textes proposés d'après les règles courantes ; à valider avec ton comptable.</small></span></label></div>
+  <div class="fgrp"><b>Pennylane (facture électronique)</b><span class="note">Chaque facture ou avoir émis a un bouton « Envoyer à Pennylane ». Le jeton API reste dans Supabase (secret PENNYLANE_TOKEN de la fonction « pennylane »), jamais dans l'appli.</span>
+    <div class="row2"><button class="btn xs" id="pl-test">Tester la connexion</button><span class="note" id="pl-res"></span></div></div>
   <div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" id="mn-save">Enregistrer</button></div>`);
+  p.querySelector("#pl-test").onclick=async()=>{const o=p.querySelector("#pl-res");o.textContent="Test en cours…";try{const r=await plCall("test",{});o.textContent="● Connecté"+(r.societe?" : "+r.societe:"");o.style.color="var(--ok)"}catch(e){o.textContent="Pas connecté : "+e.message;o.style.color="var(--bad)"}};
   Promise.all(["devis","facture"].map(k=>lireCompteur(k,all))).then(v=>["devis","facture"].forEach((k,i)=>{const e=p.querySelector(`[data-dvn="${k}"]`);if(e){e.value=v[i];e.dataset.cur=v[i]}}));
   p.querySelector("#mn-save").onclick=async()=>{for(const k of ["devis","facture"]){const e=p.querySelector(`[data-dvn="${k}"]`),v=Math.floor(num(e.value)),cur=+e.dataset.cur;
       if(!e.dataset.cur||v===cur)continue;if(!(v>=maxUsed(k,all)+1)){toast(`${DT[k].pl} : le prochain numéro doit dépasser ${maxUsed(k,all)}.`);return}if(!await ecrireCompteur(k,v)){toast("Compteur pas enregistré.");return}}
@@ -2184,6 +2211,8 @@ document.addEventListener("click",e=>{const t=e.target,q=s=>t.closest(s);let el;
   if(el=q("[data-dvdel]")){dvDel(el.dataset.dvdel);return}
   if(el=q("[data-dvst]")){const [id,s]=el.dataset.dvst.split("|");if(s==="envoye"&&!id.startsWith("sdb:"))dvEnvoyer(id);else dvSetStatut(id,s);return}
   if(el=q("[data-dvregen]")){dvRegen(el.dataset.dvregen);return}
+  if(el=q("[data-plsend]")){plEnvoyer(el.dataset.plsend);return}
+  if(el=q("[data-plmaj]")){plMaj([el.dataset.plmaj]);return}
 });
 document.addEventListener("change",e=>{if(e.target.matches&&e.target.matches("[data-vehmois]")){vehMois=e.target.value;RENDER()}});
 document.addEventListener("change",e=>{const f=e.target.dataset&&e.target.dataset.dvf;if(f){DVF[f]=e.target.value;RENDER()}});
