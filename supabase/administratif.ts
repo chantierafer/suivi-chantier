@@ -159,7 +159,9 @@ async function lienFichier(it: Any) {
   const r = await g(`/drives/${DRIVE()}/items/${it.id}?$select=id,name,@microsoft.graph.downloadUrl`)
   let apercu = ''
   try { const p = await g(`/drives/${DRIVE()}/items/${it.id}/preview`, { method: 'POST', body: {} }); apercu = p.getUrl || '' } catch { /* pas d'aperçu pour ce type */ }
-  return { nom: it.name, telecharger: r['@microsoft.graph.downloadUrl'] || '', apercu, web: it.webUrl || '' }
+  let url = r['@microsoft.graph.downloadUrl'] || ''
+  if (!url) { try { url = (await g(`/drives/${DRIVE()}/items/${it.id}`))['@microsoft.graph.downloadUrl'] || '' } catch { /* sans lien direct */ } } // $select ne renvoie pas toujours l'adresse
+  return { nom: it.name, telecharger: url, apercu, web: it.webUrl || '' }
 }
 const CONFLITS = ['rename', 'replace', 'fail']
 const conflit = (c: unknown) => CONFLITS.includes(String(c)) ? String(c) : 'rename'
