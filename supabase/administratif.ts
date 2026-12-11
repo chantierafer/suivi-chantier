@@ -1,12 +1,19 @@
-// Fonction Supabase « administratif » (09/12/2026) : fenêtre Administratif de la gestion AFER, documents de l'espace salarié,
-// création des comptes du personnel.
-// Les fichiers restent dans SharePoint (data - Documents > Administratif AFER) : la fonction les lit et les modifie avec
-// l'appli Microsoft déjà en place pour la copie SharePoint (mêmes secrets MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET).
+// Fonction Supabase « administratif » (09/12/2026, V23 du 11/12/2026) : fenêtres Administratif et Fiches de paie de la
+// gestion AFER, documents de l'espace salarié, création des comptes du personnel.
+// Les fichiers restent dans SharePoint (data - Documents) dans deux espaces séparés :
+//   - « Administratif AFER »  : fenêtre Administratif, droit « admin » ;
+//   - « Fiches de paie AFER » : fenêtre Fiches de paie, droit « paie » (sous-dossiers « Salariés actuels » et « Anciens salariés »).
+// La fonction les lit et les modifie avec l'appli Microsoft déjà en place pour la copie SharePoint (mêmes secrets
+// MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET).
 // Sécurité : chaque appel est vérifié ici, avec les droits de la personne connectée lus dans la base
-//   - fenêtre Administratif : droit('admin') >= 1 pour voir, = 2 pour modifier ;
-//   - espace salarié : seulement les fichiers de SON dossier (chemin lu dans la table comptes, jamais envoyé par l'appli) ;
+//   - chaque espace : droit('admin') ou droit('paie') >= 1 pour voir, = 2 pour modifier ; un élément d'un espace n'est jamais
+//     lu, listé, cherché, déplacé ni copié depuis l'autre (seul « transferer » passe de l'un à l'autre, avec le droit
+//     « Modifier » dans les deux) ;
+//   - espace salarié : seulement les fichiers de SON dossier et de SES fiches de paie (chemins tirés de la table comptes,
+//     jamais envoyés par l'appli) ;
 //   - comptes : Djalil seul (table admins).
-// Tout chemin ou élément hors du dossier Administratif AFER est refusé. Une suppression part dans la corbeille SharePoint.
+// Le journal de chaque espace est séparé (admjournal / paiejournal) : rien des fiches de paie n'apparaît dans l'historique
+// de la fenêtre Administratif. Une suppression part dans la corbeille SharePoint.
 // Déploiement : Verify JWT désactivé (la fonction vérifie elle-même la connexion).
 import { createClient } from 'npm:@supabase/supabase-js@2.117.2'
 
@@ -14,44 +21,66 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2'
 type Any = any
 const env = (k: string) => (globalThis as Any).Deno?.env?.get(k) as string | undefined
 const DRIVE = () => env('SP_DRIVE_ID') || 'b!BDWYjvp0M0WVzP8uET8TlMvgPxAZXl1PsD1PQ9hb_kLzQHFSNZ0LSJj4RiSepD3f' // data - Documents
-const RACINE = () => env('SP_DOSSIER_ADMIN') || 'Administratif AFER'
 const LOGIN = () => env('MS_LOGIN_URL') || 'https://login.microsoftonline.com'
 const GRAPH = () => env('MS_GRAPH_URL') || 'https://graph.microsoft.com/v1.0'
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 const SANS_SESSION = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
 const MAIL_OK = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i
 const MAX_DIRECT = 3_500_000 // au-delà : envoi en plusieurs morceaux (session d'envoi SharePoint)
-// Arborescence de départ (capture du dossier RH d'AFER, 09/12/2026). Le reste viendra de la liste de Djalil.
+// Arborescence de départ (capture du dossier RH d'AFER, 09/12/2026), proposée seulement quand l'espace Administratif est vide.
 export const ARBO_DEPART = ['RH/ADAO Elia Alternante', 'RH/Autorisation de travail', 'RH/Convention collective', 'RH/Documents du personnel',
   'RH/Fiche de poste Type', 'RH/Modèles Contrats-Attestation-Promesse d\'embauche', 'RH/Mutuelle', 'RH/Saisies sur salaire', 'RH/Sortie-Licenciement']
-export const SOUS_DOSSIERS_SALARIE = ['Fiches de paie', 'Contrat', 'Autres documents']
+export const PAIE_ACTUELS = 'Salariés actuels'
+export const PAIE_ANCIENS = 'Anciens salariés'
 
 export class Refus extends Error { status: number; constructor(m: string, status = 400) { super(m); this.status = status } }
 
+// ---------- espaces ----------
+export type Zone = { cle: 'admin' | 'paie'; racine: string; droit: string; journal: string; nom: string }
+const RACINE_ADMIN = () => env('SP_DOSSIER_ADMIN') || 'Administratif AFER'
+const RACINE_PAIE = () => env('SP_DOSSIER_PAIE') || 'Fiches de paie AFER'
+export function zone(z: unknown): Zone {
+  const a = RACINE_ADMIN(), p = RACINE_PAIE()
+  if (a === p || a.startsWith(p + '/') || p.startsWith(a + '/')) throw new Refus('Configuration : les dossiers Administratif et Fiches de paie se chevauchent', 500)
+  const k = String(z ?? '') || 'admin'
+  if (k === 'admin') return { cle: 'admin', racine: a, droit: 'admin', journal: 'admjournal', nom: 'Administratif' }
+  if (k === 'paie') return { cle: 'paie', racine: p, droit: 'paie', journal: 'paiejournal', nom: 'Fiches de paie' }
+  throw new Refus('Espace inconnu')
+}
+
 // ---------- noms et chemins ----------
 export function nomPropre(s: unknown) {
-  const t = String(s ?? '').replace(/[\x00-\x1F"*:<>?/\\|]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '')
+  // les espaces doubles sont gardés : un import doit garder les noms à l'identique
+  const t = String(s ?? '').replace(/[\x00-\x1F"*:<>?/\\|]/g, ' ').trim().replace(/[. ]+$/, '')
   if (!t || t === '.' || t === '..' || /^~\$/.test(t)) throw new Refus('Nom invalide')
   if (t.length > 120) throw new Refus('Nom trop long (120 caractères au plus)')
   return t
 }
-// chemin relatif au dossier Administratif AFER : segments nettoyés, jamais « .. »
+// chemin relatif à la racine de l'espace : segments nettoyés, jamais « .. »
 export function cheminPropre(p: unknown) {
   const s = String(p ?? '').split('/').map((x) => x.trim()).filter(Boolean)
   if (s.some((x) => x === '..' || x === '.')) throw new Refus('Chemin invalide')
   return s.map(nomPropre).join('/')
 }
 const enc = (p: string) => p.split('/').map(encodeURIComponent).join('/')
+const plein = (it: Any) => {
+  const parent = decodeURIComponent(String(it?.parentReference?.path || '').replace(/^\/drives?\/[^/]+\/root:?/, '').replace(/^\/drive\/root:?/, '')).replace(/^\//, '')
+  return (parent ? parent + '/' : '') + String(it?.name || '')
+}
 // l'élément est-il dans le dossier (ou est-il le dossier) ? parentReference.path = « /drives/<id>/root:/A/B »
 export function dansDossier(item: Any, dossier: string) {
-  const parent = decodeURIComponent(String(item?.parentReference?.path || '').replace(/^\/drives?\/[^/]+\/root:?/, '').replace(/^\/drive\/root:?/, '')).replace(/^\//, '')
-  const plein = (parent ? parent + '/' : '') + String(item?.name || '')
-  return plein === dossier || plein.startsWith(dossier + '/')
+  const p = plein(item)
+  return p === dossier || p.startsWith(dossier + '/')
 }
-export function relatif(item: Any) {
-  const parent = decodeURIComponent(String(item?.parentReference?.path || '').replace(/^\/drives?\/[^/]+\/root:?/, '').replace(/^\/drive\/root:?/, '')).replace(/^\//, '')
-  const plein = (parent ? parent + '/' : '') + String(item?.name || ''), r = RACINE()
-  return plein === r ? '' : plein.startsWith(r + '/') ? plein.slice(r.length + 1) : null
+// chemin de l'élément depuis la racine de l'espace ('' = la racine), null s'il est ailleurs
+export function relatif(item: Any, z: Zone) {
+  const p = plein(item), r = z.racine
+  return p === r ? '' : p.startsWith(r + '/') ? p.slice(r.length + 1) : null
+}
+// dossier des fiches de paie d'un salarié : même nom que son dossier de documents (dernier segment)
+export function nomSalarie(dossier: unknown) {
+  const s = cheminPropre(dossier).split('/').filter(Boolean)
+  return s.length ? s[s.length - 1] : ''
 }
 export function motDePasse() {
   const A = 'abcdefghjkmnpqrstuvwxyz', N = '23456789', B = new Uint32Array(12)
@@ -92,31 +121,31 @@ async function g(chemin: string, opt: { method?: string; body?: unknown; brut?: 
 const CHAMPS = 'id,name,size,lastModifiedDateTime,lastModifiedBy,folder,file,parentReference,webUrl'
 const item = (it: Any) => ({ id: it.id, nom: it.name, dossier: !!it.folder, enfants: it.folder?.childCount ?? null, taille: it.size ?? 0,
   modifie: it.lastModifiedDateTime || null, par: it.lastModifiedBy?.user?.displayName || it.lastModifiedBy?.application?.displayName || '', mime: it.file?.mimeType || '' })
-async function parChemin(rel: string) { return await g(`/drives/${DRIVE()}/root:/${enc(RACINE() + (rel ? '/' + rel : ''))}?$select=${CHAMPS}`, { vide404: true }) }
+async function parChemin(z: Zone, rel: string) { return await g(`/drives/${DRIVE()}/root:/${enc(z.racine + (rel ? '/' + rel : ''))}?$select=${CHAMPS}`, { vide404: true }) }
 async function parId(id: string) {
   if (!/^[A-Za-z0-9!_.-]{6,80}$/.test(id)) throw new Refus('Identifiant invalide')
   return await g(`/drives/${DRIVE()}/items/${id}?$select=${CHAMPS}`)
 }
 // crée le dossier (et ses parents) s'il manque ; renvoie l'élément
-export async function assurerDossier(rel: string): Promise<Any> {
-  const plein = RACINE() + (rel ? '/' + rel : '')
-  const deja = await g(`/drives/${DRIVE()}/root:/${enc(plein)}?$select=${CHAMPS}`, { vide404: true })
+export async function assurerDossier(z: Zone, rel: string): Promise<Any> {
+  const R = z.racine, cible = R + (rel ? '/' + rel : '')
+  const deja = await g(`/drives/${DRIVE()}/root:/${enc(cible)}?$select=${CHAMPS}`, { vide404: true })
   if (deja) { if (!deja.folder) throw new Refus('Un fichier porte déjà ce nom', 409); return deja }
-  const i = plein.lastIndexOf('/')
-  const parentChemin = i < 0 ? '' : plein.slice(0, i), nom = i < 0 ? plein : plein.slice(i + 1)
+  const i = cible.lastIndexOf('/')
+  const parentChemin = i < 0 ? '' : cible.slice(0, i), nom = i < 0 ? cible : cible.slice(i + 1)
   let parent: Any
   if (!parentChemin) parent = await g(`/drives/${DRIVE()}/root?$select=id`)
-  else if (parentChemin === RACINE() || parentChemin.startsWith(RACINE() + '/')) parent = await assurerDossier(parentChemin === RACINE() ? '' : parentChemin.slice(RACINE().length + 1))
+  else if (parentChemin === R || parentChemin.startsWith(R + '/')) parent = await assurerDossier(z, parentChemin === R ? '' : parentChemin.slice(R.length + 1))
   else parent = await g(`/drives/${DRIVE()}/root:/${enc(parentChemin)}?$select=id`)
   try { return await g(`/drives/${DRIVE()}/items/${parent.id}/children`, { method: 'POST', body: { name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' } }) } catch (e) {
-    if (e instanceof Refus && e.status === 409) return await g(`/drives/${DRIVE()}/root:/${enc(plein)}?$select=${CHAMPS}`)
+    if (e instanceof Refus && e.status === 409) return await g(`/drives/${DRIVE()}/root:/${enc(cible)}?$select=${CHAMPS}`)
     throw e
   }
 }
-// élément du dossier Administratif (jamais la racine elle-même pour une modification)
-async function dansAdmin(id: string, racineOk = false) {
-  const it = await parId(id), rel = relatif(it)
-  if (rel === null || (!racineOk && rel === '')) throw new Refus('Élément hors du dossier Administratif', 403)
+// élément de l'espace (jamais sa racine elle-même pour une modification)
+async function dansZone(id: string, z: Zone, racineOk = false) {
+  const it = await parId(id), rel = relatif(it, z)
+  if (rel === null || (!racineOk && rel === '')) throw new Refus(`Élément hors de l'espace ${z.nom}`, 403)
   return it
 }
 async function enfants(id: string) {
@@ -132,73 +161,131 @@ async function lienFichier(it: Any) {
   try { const p = await g(`/drives/${DRIVE()}/items/${it.id}/preview`, { method: 'POST', body: {} }); apercu = p.getUrl || '' } catch { /* pas d'aperçu pour ce type */ }
   return { nom: it.name, telecharger: r['@microsoft.graph.downloadUrl'] || '', apercu, web: it.webUrl || '' }
 }
+const CONFLITS = ['rename', 'replace', 'fail']
+const conflit = (c: unknown) => CONFLITS.includes(String(c)) ? String(c) : 'rename'
+// tous les dossiers et fichiers sous un dossier (inventaire, vérification d'un import)
+async function parcourir(id: string, base: string, out: { dossiers: string[]; fichiers: Any[] }, max = 8000) {
+  let file: [string, string][] = [[id, base]]
+  while (file.length && out.dossiers.length + out.fichiers.length < max) {
+    const lot = file.splice(0, 6)
+    const res = await Promise.all(lot.map(async ([i, b]) => ({ b, L: await enfants(i) })))
+    for (const { b, L } of res) for (const x of L) {
+      if (/^~\$/.test(x.name)) continue
+      const c = b ? b + '/' + x.name : x.name
+      if (x.folder) { out.dossiers.push(c); file.push([x.id, c]) } else out.fichiers.push({ chemin: c, taille: x.size ?? 0, id: x.id, modifie: x.lastModifiedDateTime || null })
+    }
+  }
+  return file.length === 0
+}
 
 // ---------- actions ----------
-export type Ctx = { uid: string; email: string; droit: (m: string) => Promise<number>; admin: boolean; base: Any; compte: Any | null; journal: (a: string, d: Any) => Promise<void> }
-const exiger = async (ctx: Ctx, n: number) => { if (await ctx.droit('admin') < n) throw new Refus(n > 1 ? 'Tu peux voir la fenêtre Administratif mais pas la modifier' : 'Pas d\'accès à la fenêtre Administratif', 403) }
+export type Ctx = { uid: string; email: string; droit: (m: string) => Promise<number>; admin: boolean; base: Any; compte: Any | null; journal: (z: Zone, a: string, d: Any) => Promise<void> }
+const exiger = async (ctx: Ctx, z: Zone, n: number) => {
+  if (await ctx.droit(z.droit) >= n) return
+  if (z.cle === 'paie') throw new Refus(n > 1 ? 'Tu peux voir les fiches de paie mais pas les modifier' : 'Pas d\'accès aux fiches de paie', 403)
+  throw new Refus(n > 1 ? 'Tu peux voir la fenêtre Administratif mais pas la modifier' : 'Pas d\'accès à la fenêtre Administratif', 403)
+}
 const exigerDjalil = (ctx: Ctx) => { if (!ctx.admin) throw new Refus('Réservé à l\'administrateur', 403) }
+// dossiers d'un salarié : ses documents (Administratif) et ses fiches de paie (actuels, puis anciens)
+function dossiersSalarie(c: Any) {
+  const A = zone('admin'), P = zone('paie'), out: { z: Zone; rel: string; rubrique: string }[] = []
+  if (!c?.dossier) return out
+  const doc = cheminPropre(c.dossier), nom = nomSalarie(c.dossier)
+  if (doc) out.push({ z: A, rel: doc, rubrique: '' })
+  if (nom) for (const s of [PAIE_ACTUELS, PAIE_ANCIENS]) out.push({ z: P, rel: s + '/' + nom, rubrique: 'Fiches de paie' })
+  return out
+}
+async function preparerSalarie(dossier: string | null) {
+  if (!dossier) return
+  try { await assurerDossier(zone('admin'), dossier) } catch (e) { console.error('dossier salarié :', (e as Error).message) }
+  const nom = nomSalarie(dossier)
+  if (nom) { try { await assurerDossier(zone('paie'), PAIE_ACTUELS + '/' + nom) } catch (e) { console.error('fiches de paie du salarié :', (e as Error).message) } }
+}
 
 export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
+  const z = zone(a?.zone)
   switch (action) {
     case 'lister': {
-      await exiger(ctx, 1)
+      await exiger(ctx, z, 1)
       const rel = cheminPropre(a.chemin)
-      let d = await parChemin(rel)
-      if (!d && rel === '') d = await assurerDossier('')
+      let d = await parChemin(z, rel)
+      if (!d && rel === '') d = await assurerDossier(z, '')
       if (!d) throw new Refus('Dossier introuvable (déplacé ou supprimé ?)', 404)
       if (!d.folder) throw new Refus('Ce n\'est pas un dossier')
-      const L = await enfants(d.id)
-      return { chemin: rel, id: d.id, web: d.webUrl || '', elements: L.filter((x) => !/^~\$/.test(x.name)).map(item) }
+      let L = await enfants(d.id)
+      if (z.cle === 'paie' && rel === '') { // les deux dossiers de l'espace Fiches de paie existent toujours
+        let manque = false
+        for (const s of [PAIE_ACTUELS, PAIE_ANCIENS]) if (!L.some((x) => x.folder && x.name === s)) { await assurerDossier(z, s); manque = true }
+        if (manque) L = await enfants(d.id)
+      }
+      return { zone: z.cle, chemin: rel, id: d.id, web: d.webUrl || '', elements: L.filter((x) => !/^~\$/.test(x.name)).map(item) }
     }
-    case 'arbre': { // dossiers seulement, 2 niveaux sous le chemin demandé (panneau de gauche)
-      await exiger(ctx, 1)
-      const rel = cheminPropre(a.chemin), d = await parChemin(rel)
-      if (!d) return { chemin: rel, dossiers: [] }
+    case 'arbre': { // dossiers seulement, sous le chemin demandé (panneau de gauche)
+      await exiger(ctx, z, 1)
+      const rel = cheminPropre(a.chemin), d = await parChemin(z, rel)
+      if (!d) return { zone: z.cle, chemin: rel, dossiers: [] }
       const L = (await enfants(d.id)).filter((x) => x.folder)
-      return { chemin: rel, dossiers: L.map((x) => ({ id: x.id, nom: x.name, enfants: x.folder?.childCount ?? 0 })) }
+      return { zone: z.cle, chemin: rel, dossiers: L.map((x) => ({ id: x.id, nom: x.name, enfants: x.folder?.childCount ?? 0 })) }
     }
     case 'chercher': {
-      await exiger(ctx, 1)
+      await exiger(ctx, z, 1)
       const q = String(a.q || '').replace(/['\\]/g, ' ').trim().slice(0, 80)
       if (q.length < 2) return { elements: [] }
-      const d = await parChemin('')
+      const d = await parChemin(z, '')
       if (!d) return { elements: [] }
       const r = await g(`/drives/${DRIVE()}/root/search(q='${encodeURIComponent(q)}')?$select=${CHAMPS}&$top=200`)
-      return { elements: (r.value || []).map((x: Any) => ({ ...item(x), chemin: relatif(x) })).filter((x: Any) => x.chemin) }
+      return { zone: z.cle, elements: (r.value || []).map((x: Any) => ({ ...item(x), chemin: relatif(x, z) })).filter((x: Any) => x.chemin) }
+    }
+    case 'inventaire': { // tout ce qu'il y a sous un dossier de l'espace (vérification)
+      await exiger(ctx, z, 1)
+      const rel = cheminPropre(a.chemin), d = await parChemin(z, rel)
+      if (!d?.folder) throw new Refus('Dossier introuvable', 404)
+      const out = { dossiers: [] as string[], fichiers: [] as Any[] }
+      const complet = await parcourir(d.id, '', out)
+      return { zone: z.cle, chemin: rel, complet, ...out }
     }
     case 'creer_dossier': {
-      await exiger(ctx, 2)
+      await exiger(ctx, z, 2)
       const rel = cheminPropre(a.chemin), nom = nomPropre(a.nom)
-      const d = await parChemin(rel); if (!d?.folder) throw new Refus('Dossier introuvable', 404)
+      const d = await parChemin(z, rel); if (!d?.folder) throw new Refus('Dossier introuvable', 404)
       const it = await g(`/drives/${DRIVE()}/items/${d.id}/children`, { method: 'POST', body: { name: nom, folder: {}, '@microsoft.graph.conflictBehavior': 'rename' } })
-      await ctx.journal('Dossier créé', { chemin: rel ? rel + '/' + it.name : it.name })
+      await ctx.journal(z, 'Dossier créé', { chemin: rel ? rel + '/' + it.name : it.name })
       return item(it)
     }
+    case 'assurer_dossiers': { // crée ce qui manque d'une liste de dossiers (import d'une arborescence, dossiers vides compris)
+      await exiger(ctx, z, 2)
+      const L: string[] = (Array.isArray(a.chemins) ? a.chemins : []).slice(0, 60).map(cheminPropre).filter(Boolean)
+      let n = 0
+      for (const p of L) { await assurerDossier(z, p); n++ }
+      if (n) await ctx.journal(z, 'Dossiers créés', { n })
+      return { ok: true, n }
+    }
     case 'arbo_depart': {
-      await exiger(ctx, 2)
-      for (const p of ARBO_DEPART) await assurerDossier(p)
-      await ctx.journal('Arborescence de départ créée', { dossiers: ARBO_DEPART.length })
+      if (z.cle !== 'admin') throw new Refus('Arborescence de départ : espace Administratif seulement')
+      await exiger(ctx, z, 2)
+      for (const p of ARBO_DEPART) await assurerDossier(z, p)
+      await ctx.journal(z, 'Arborescence de départ créée', { dossiers: ARBO_DEPART.length })
       return { ok: true, dossiers: ARBO_DEPART }
     }
     case 'renommer': {
-      await exiger(ctx, 2)
-      const it = await dansAdmin(String(a.id)), nom = nomPropre(a.nom)
+      await exiger(ctx, z, 2)
+      const it = await dansZone(String(a.id), z), nom = nomPropre(a.nom)
       const r = await g(`/drives/${DRIVE()}/items/${it.id}`, { method: 'PATCH', body: { name: nom } })
-      await ctx.journal('Renommé', { de: relatif(it), en: nom })
+      await ctx.journal(z, 'Renommé', { de: relatif(it, z), en: nom })
       return item(r)
     }
     case 'deplacer':
     case 'copier': {
-      await exiger(ctx, 2)
+      await exiger(ctx, z, 2)
       const ids: string[] = (Array.isArray(a.ids) ? a.ids : []).slice(0, 200).map(String)
       if (!ids.length) throw new Refus('Rien à ' + (action === 'copier' ? 'copier' : 'déplacer'))
-      const vers = await parChemin(cheminPropre(a.vers)); if (!vers?.folder) throw new Refus('Dossier de destination introuvable', 404)
-      const destRel = relatif(vers) ?? ''
+      const vers = await parChemin(z, cheminPropre(a.vers)); if (!vers?.folder) throw new Refus('Dossier de destination introuvable', 404)
+      const destRel = relatif(vers, z) ?? ''
       const res: Any[] = []
       for (const id of ids) {
-        const it = await dansAdmin(id), rel = relatif(it) as string
-        if (it.folder && (destRel === rel || destRel.startsWith(rel + '/'))) { res.push({ id, ok: false, erreur: 'Un dossier ne peut pas aller dans lui-même' }); continue }
         try {
+          const it = await dansZone(id, z), rel = relatif(it, z) as string
+          if (it.folder && (destRel === rel || destRel.startsWith(rel + '/'))) { res.push({ id, ok: false, erreur: 'Un dossier ne peut pas aller dans lui-même' }); continue }
           if (action === 'deplacer') {
             if (it.parentReference?.id === vers.id) { res.push({ id, ok: true, rien: true }); continue }
             await g(`/drives/${DRIVE()}/items/${it.id}?@microsoft.graph.conflictBehavior=rename`, { method: 'PATCH', body: { parentReference: { id: vers.id } } })
@@ -210,55 +297,77 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
           res.push({ id, ok: true })
         } catch (e) { res.push({ id, ok: false, erreur: (e as Error).message }) }
       }
-      await ctx.journal(action === 'copier' ? 'Copié' : 'Déplacé', { n: res.filter((x) => x.ok).length, vers: destRel || 'Administratif' })
+      await ctx.journal(z, action === 'copier' ? 'Copié' : 'Déplacé', { n: res.filter((x) => x.ok).length, vers: destRel || z.nom })
+      return { resultats: res }
+    }
+    case 'transferer': { // d'un espace à l'autre (ex. une fiche de paie rangée par erreur dans Administratif) : « Modifier » dans les deux
+      const zv = zone(a.vers_zone)
+      if (zv.cle === z.cle) throw new Refus('Même espace : utilise Déplacer')
+      await exiger(ctx, z, 2); await exiger(ctx, zv, 2)
+      const ids: string[] = (Array.isArray(a.ids) ? a.ids : []).slice(0, 200).map(String)
+      if (!ids.length) throw new Refus('Rien à transférer')
+      const vers = await assurerDossier(zv, cheminPropre(a.vers)), destRel = relatif(vers, zv) ?? ''
+      const res: Any[] = []
+      for (const id of ids) {
+        try {
+          const it = await dansZone(id, z)
+          await g(`/drives/${DRIVE()}/items/${it.id}?@microsoft.graph.conflictBehavior=fail`, { method: 'PATCH', body: { parentReference: { id: vers.id } } })
+          res.push({ id, ok: true, nom: it.name })
+          await ctx.journal(zv, 'Transféré depuis ' + z.nom, { chemin: (destRel ? destRel + '/' : '') + it.name })
+        } catch (e) { res.push({ id, ok: false, erreur: (e as Error).message }) }
+      }
+      const n = res.filter((x) => x.ok).length
+      if (n) await ctx.journal(z, 'Transféré vers ' + zv.nom, { n }) // sans les noms : l'historique de l'espace de départ n'en dit pas plus
       return { resultats: res }
     }
     case 'supprimer': {
-      await exiger(ctx, 2)
+      await exiger(ctx, z, 2)
       const ids: string[] = (Array.isArray(a.ids) ? a.ids : []).slice(0, 200).map(String)
       const res: Any[] = []
       for (const id of ids) {
-        try { const it = await dansAdmin(id); await g(`/drives/${DRIVE()}/items/${it.id}`, { method: 'DELETE' }); res.push({ id, ok: true, nom: it.name }); await ctx.journal('Mis à la corbeille', { chemin: relatif(it) }) } catch (e) { res.push({ id, ok: false, erreur: (e as Error).message }) }
+        try { const it = await dansZone(id, z); await g(`/drives/${DRIVE()}/items/${it.id}`, { method: 'DELETE' }); res.push({ id, ok: true, nom: it.name }); await ctx.journal(z, 'Mis à la corbeille', { chemin: relatif(it, z) }) } catch (e) { res.push({ id, ok: false, erreur: (e as Error).message }) }
       }
       return { resultats: res }
     }
     case 'deposer': { // petit fichier, contenu en base64
-      await exiger(ctx, 2)
+      await exiger(ctx, z, 2)
       const rel = cheminPropre(a.chemin), nom = nomPropre(a.nom)
       const b64 = String(a.contenu || ''); if (b64.length > MAX_DIRECT * 1.4) throw new Refus('Fichier trop gros pour cet envoi')
       const octets = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-      const d = rel ? await assurerDossier(rel) : await assurerDossier('')
-      const it = await g(`/drives/${DRIVE()}/items/${d.id}:/${encodeURIComponent(nom)}:/content?@microsoft.graph.conflictBehavior=rename`, { method: 'PUT', brut: octets, type: String(a.type || 'application/octet-stream') })
-      await ctx.journal('Fichier déposé', { chemin: (rel ? rel + '/' : '') + it.name })
+      const d = await assurerDossier(z, rel)
+      const it = await g(`/drives/${DRIVE()}/items/${d.id}:/${encodeURIComponent(nom)}:/content?@microsoft.graph.conflictBehavior=${conflit(a.conflit)}`, { method: 'PUT', brut: octets, type: String(a.type || 'application/octet-stream') })
+      await ctx.journal(z, 'Fichier déposé', { chemin: (rel ? rel + '/' : '') + it.name })
       return item(it)
     }
     case 'session_envoi': { // gros fichier : l'appli envoie les morceaux directement à SharePoint (adresse temporaire)
-      await exiger(ctx, 2)
+      await exiger(ctx, z, 2)
       const rel = cheminPropre(a.chemin), nom = nomPropre(a.nom)
-      const d = await assurerDossier(rel)
-      const s = await g(`/drives/${DRIVE()}/items/${d.id}:/${encodeURIComponent(nom)}:/createUploadSession`, { method: 'POST', body: { item: { '@microsoft.graph.conflictBehavior': 'rename' } } })
-      await ctx.journal('Fichier déposé', { chemin: (rel ? rel + '/' : '') + nom, gros: true })
+      const d = await assurerDossier(z, rel)
+      const s = await g(`/drives/${DRIVE()}/items/${d.id}:/${encodeURIComponent(nom)}:/createUploadSession`, { method: 'POST', body: { item: { '@microsoft.graph.conflictBehavior': conflit(a.conflit) } } })
+      await ctx.journal(z, 'Fichier déposé', { chemin: (rel ? rel + '/' : '') + nom, gros: true })
       return { url: s.uploadUrl }
     }
     case 'lien': {
-      await exiger(ctx, 1)
-      return await lienFichier(await dansAdmin(String(a.id)))
+      await exiger(ctx, z, 1)
+      return await lienFichier(await dansZone(String(a.id), z))
     }
     // ---------- espace salarié ----------
     case 'mes_documents': {
       const c = ctx.compte
       if (!c?.actif) throw new Refus('Ce compte n\'a pas d\'espace AFER', 403)
       if (!c.dossier) return { dossier: null, elements: [] }
-      const d = await parChemin(cheminPropre(c.dossier))
-      if (!d?.folder) return { dossier: c.dossier, elements: [] }
       const out: Any[] = []
-      const parcourir = async (id: string, sous: string, prof: number) => {
-        for (const x of await enfants(id)) {
-          if (/^~\$/.test(x.name)) continue
-          if (x.folder) { if (prof < 3) await parcourir(x.id, sous ? sous + '/' + x.name : x.name, prof + 1) } else out.push({ ...item(x), rubrique: sous })
+      for (const D of dossiersSalarie(c)) {
+        const d = await parChemin(D.z, D.rel)
+        if (!d?.folder) continue
+        const visiter = async (id: string, sous: string, prof: number) => {
+          for (const x of await enfants(id)) {
+            if (/^~\$/.test(x.name)) continue
+            if (x.folder) { if (prof < 3) await visiter(x.id, sous ? sous + '/' + x.name : x.name, prof + 1) } else out.push({ ...item(x), rubrique: [D.rubrique, sous].filter(Boolean).join('/') })
+          }
         }
+        await visiter(d.id, '', 0)
       }
-      await parcourir(d.id, '', 0)
       out.sort((x, y) => String(y.modifie).localeCompare(String(x.modifie)))
       return { dossier: c.dossier, elements: out.slice(0, 500) }
     }
@@ -266,7 +375,7 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
       const c = ctx.compte
       if (!c?.actif || !c.dossier) throw new Refus('Pas de documents pour ce compte', 403)
       const it = await parId(String(a.id))
-      if (!dansDossier(it, RACINE() + '/' + cheminPropre(c.dossier)) || it.folder) throw new Refus('Ce fichier n\'est pas dans ton dossier', 403)
+      if (it.folder || !dossiersSalarie(c).some((D) => dansDossier(it, D.z.racine + '/' + D.rel))) throw new Refus('Ce fichier n\'est pas dans ton dossier', 403)
       return await lienFichier(it)
     }
     // ---------- comptes (Djalil seul) ----------
@@ -300,8 +409,8 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
       } else throw new Refus('Création refusée : ' + (ec?.message || 'erreur inconnue'), 500)
       const { error } = await ctx.base.from('comptes').upsert({ user_id: uid, email, nom, personne, dossier, droits, actif: true, maj_le: new Date().toISOString() })
       if (error) throw new Refus('Compte créé mais fiche non enregistrée : ' + error.message, 500)
-      if (dossier) { try { for (const s of SOUS_DOSSIERS_SALARIE) await assurerDossier(dossier + '/' + s) } catch (e) { console.error('dossier salarié :', (e as Error).message) } }
-      await ctx.journal('Compte créé', { email })
+      await preparerSalarie(dossier)
+      await ctx.journal(zone('admin'), 'Compte créé', { email })
       return { user_id: uid, email, motDePasse: mdp, existant }
     }
     case 'compte_maj': {
@@ -324,7 +433,8 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
         patch.email = u.user.email; patch.user_id = uid
         const { error } = await ctx.base.from('comptes').insert(patch); if (error) throw new Refus(error.message, 500)
       } else { const { error } = await ctx.base.from('comptes').update(patch).eq('user_id', uid); if (error) throw new Refus(error.message, 500) }
-      if (patch.dossier) { try { for (const s of SOUS_DOSSIERS_SALARIE) await assurerDossier(patch.dossier + '/' + s) } catch (e) { console.error('dossier salarié :', (e as Error).message) } }
+      if (patch.dossier) await preparerSalarie(patch.dossier)
+      if ('droits' in a) await ctx.journal(zone('admin'), 'Droits modifiés', { email: patch.email || '', user_id: uid })
       return { ok: true }
     }
     case 'compte_admin': {
@@ -333,7 +443,7 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
       if (uid === ctx.uid && !a.admin) throw new Refus('Tu ne peux pas te retirer toi-même l\'accès à tout')
       const r = a.admin ? await ctx.base.from('admins').upsert({ user_id: uid }) : await ctx.base.from('admins').delete().eq('user_id', uid)
       if (r.error) throw new Refus(r.error.message, 500)
-      await ctx.journal(a.admin ? 'Accès à tout donné' : 'Accès à tout retiré', { user_id: uid })
+      await ctx.journal(zone('admin'), a.admin ? 'Accès à tout donné' : 'Accès à tout retiré', { user_id: uid })
       return { ok: true }
     }
     case 'compte_mdp': {
@@ -346,7 +456,7 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
   }
   throw new Refus('Action inconnue')
 }
-export const MODULES = ['dash', 'plan', 'res', 'cli', 'admin']
+export const MODULES = ['dash', 'plan', 'res', 'cli', 'admin', 'paie']
 export function nettoyerDroits(d: Any) {
   const o: Record<string, number> = {}
   for (const m of MODULES) { const v = Number(d?.[m]); if (v === 1 || v === 2) o[m] = v }
@@ -380,8 +490,8 @@ export async function servir(req: Request): Promise<Response> {
   const ctx: Ctx = {
     uid: u.user.id, email: u.user.email || '', admin: afer === true, base, compte: compte || null,
     droit: async (m) => { if (m in cache) return cache[m]; const { data, error } = await moi.rpc('droit', { m }); cache[m] = error ? (afer === true ? 2 : 0) : Number(data) || 0; return cache[m] },
-    journal: async (action, d) => {
-      try { await base.from('gestion').insert({ type: 'admjournal', id: 'J' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: { at: new Date().toISOString(), par: u.user.email, action, ...d } }) } catch { /* le journal ne bloque jamais */ }
+    journal: async (z, action, d) => {
+      try { await base.from('gestion').insert({ type: z.journal, id: 'J' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: { at: new Date().toISOString(), par: u.user.email, action, ...d } }) } catch { /* le journal ne bloque jamais */ }
     },
   }
   try { return reponse(await traiter(String(corps.action || ''), corps, ctx)) } catch (e) {
