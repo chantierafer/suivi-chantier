@@ -3064,9 +3064,14 @@ function RENDER(){if(!C)return;buildAll();renderAlerts();
   if(popEl){needRender=true;return} // une fenêtre est ouverte : on redessine en la fermant
   if(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-rk]")){needRender=true;return}
   const v=$("#v-main"),y=v.scrollTop,sx=[...document.querySelectorAll("#page .scroll")].map(s=>s.scrollLeft);
+  // listes qui défilent à l'intérieur de la page (Administratif) : on garde leur position tant qu'on reste dans le même dossier
+  const ad=VIEW==="adm"||VIEW==="paie",adCle=ad?[VIEW,ADM.chemin,ADM.res?ADM.q:""].join("|"):"",adL=ad&&$("#page .adm-list"),adT=ad&&$("#page .adm-tree"),adY=adL&&RENDER.adCle===adCle?adL.scrollTop:0,adTY=adT?adT.scrollTop:0,
+    adQe=ad&&document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-admq]")?document.activeElement:null,adQ=adQe?{v:adQe.value,a:adQe.selectionStart,b:adQe.selectionEnd}:null; // recherche en cours de frappe : ni texte ni curseur perdus
   sel=null;drag=null;hideTip();
   $("#page").innerHTML=VIEWS[VIEW]();if(VIEW==="devis")dvAfter();
   v.scrollTop=y;document.querySelectorAll("#page .scroll").forEach((s,i)=>{if(sx[i])s.scrollLeft=sx[i]});planApres();
+  if(ad){const l=$("#page .adm-list"),t=$("#page .adm-tree");if(l)l.scrollTop=adY;if(t)t.scrollTop=adTY;RENDER.adCle=adCle;
+    if(adQ){const i=$("#page [data-admq]");if(i){i.value=adQ.v;i.focus({preventScroll:true});try{i.setSelectionRange(adQ.a,adQ.b)}catch(e){}}}}
   document.body.classList.toggle("picking",!!active&&VIEW==="plan");
   if(SEL)renderDetail()}
 function setView(v){VIEW=v;closeFloat();
