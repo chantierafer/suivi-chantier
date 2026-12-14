@@ -154,14 +154,23 @@ async function enfants(id: string) {
   while (url && out.length < 5000) { const r: Any = await g(url); out.push(...(r.value || [])); url = r['@odata.nextLink'] ? String(r['@odata.nextLink']).replace(GRAPH(), '') : null }
   return out
 }
+let RACINE_WEB = '' // adresse web de la bibliothèque « data - Documents » (pour ouvrir un fichier dans Excel/Word du PC)
 async function lienFichier(it: Any) {
   if (it.folder) throw new Refus('C\'est un dossier')
-  const r = await g(`/drives/${DRIVE()}/items/${it.id}?$select=id,name,@microsoft.graph.downloadUrl`)
+  let r = await g(`/drives/${DRIVE()}/items/${it.id}?$select=id,name,webUrl,webDavUrl,parentReference,@microsoft.graph.downloadUrl`)
+  if (!r['@microsoft.graph.downloadUrl']) { try { r = { ...r, ...(await g(`/drives/${DRIVE()}/items/${it.id}`)) } } catch { /* sans lien direct */ } } // $select ne renvoie pas toujours l'adresse
   let apercu = ''
   try { const p = await g(`/drives/${DRIVE()}/items/${it.id}/preview`, { method: 'POST', body: {} }); apercu = p.getUrl || '' } catch { /* pas d'aperçu pour ce type */ }
-  let url = r['@microsoft.graph.downloadUrl'] || ''
-  if (!url) { try { url = (await g(`/drives/${DRIVE()}/items/${it.id}`))['@microsoft.graph.downloadUrl'] || '' } catch { /* sans lien direct */ } } // $select ne renvoie pas toujours l'adresse
-  return { nom: it.name, telecharger: url, apercu, web: it.webUrl || '' }
+  // adresse directe du fichier dans SharePoint (…/Documents partages/Administratif AFER/…/x.xlsx) : c'est elle qu'Excel/Word du PC ouvrent et enregistrent
+  let bureau = r.webDavUrl || ''
+  if (!bureau) {
+    try {
+      if (!RACINE_WEB) RACINE_WEB = (await g(`/drives/${DRIVE()}?$select=webUrl`)).webUrl || ''
+      const parent = String(r.parentReference?.path || '').replace(/^.*?root:/, '')
+      if (RACINE_WEB) bureau = RACINE_WEB + (parent + '/' + r.name).split('/').map((x, i) => i ? encodeURIComponent(x) : x).join('/')
+    } catch { /* sans adresse directe */ }
+  }
+  return { nom: it.name, telecharger: r['@microsoft.graph.downloadUrl'] || '', apercu, web: it.webUrl || r.webUrl || '', bureau }
 }
 const CONFLITS = ['rename', 'replace', 'fail']
 const conflit = (c: unknown) => CONFLITS.includes(String(c)) ? String(c) : 'rename'
