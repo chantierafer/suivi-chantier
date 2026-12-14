@@ -2805,16 +2805,19 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches&&e.
    Ici : couleurs et échéances des éléments (table gestion, type admmeta, id SharePoint), demandes des salariés (type demande),
    historique (type admjournal, écrit par la fonction). */
 const ADM_COLS=["#E8B04A","#2FBFBF","#5B7FA6","#6E9A2E","#D9534F","#8A6BB0","#C0782E","#8C969C"];
-const ADM={zone:"admin",chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,tri:"nom",enCours:new Set()};
+const ADM={zone:"admin",chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,tri:"nom",enCours:new Set(),cache:{},seq:0};
 // V23 (11/12/2026) : la même fenêtre sert deux espaces séparés. « admin » = SharePoint Administratif AFER (droit admin),
 // « paie » = SharePoint Fiches de paie AFER (droit paie). Changer d'espace vide l'état : rien ne passe de l'un à l'autre.
 const admVue=()=>VIEW==="adm"||VIEW==="paie";
 const admDroit=(z=ADM.zone)=>z==="paie"?"paie":"admin";
 const admRacine=(z=ADM.zone)=>z==="paie"?"Fiches de paie":"Administratif";
-function admZone(z){if(ADM.zone===z)return;Object.assign(ADM,{zone:z,chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,enCours:new Set()})}
+function admZone(z){if(ADM.zone===z)return;Object.assign(ADM,{zone:z,chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,enCours:new Set(),cache:{}})}
 let MOI={admin:true,droits:{},compte:false}; // remplacé à la connexion (mon_compte)
 const peut=(m,n=1)=>MOI.admin||((MOI.droits||{})[m]||0)>=n;
-async function admFn(action,corps={}){
+const ADM_LECTURE=["lister","arbre","chercher","lien","comptes"];
+async function admFn(action,corps={}){if(ADM_LECTURE.includes(action))return admFn0(action,corps);
+  ADM.cache={};try{return await admFn0(action,corps)}finally{ADM.cache={}}} // une modification : les dossiers gardés en mémoire ne sont plus sûrs
+async function admFn0(action,corps={}){
   const {data:{session}}=await C.auth.getSession();if(!session)throw new Error("Connexion expirée : recharge la page.");
   let r;try{r=await fetch(SB_URL+"/functions/v1/administratif",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({action,zone:ADM.zone,...corps})})}
   catch(e){throw new Error("Pas de connexion internet.")}
@@ -2827,14 +2830,26 @@ const admTaille=o=>o<1024?o+" o":o<1048576?Math.round(o/1024)+" Ko":(o/1048576).
 const admExt=n=>(String(n).match(/\.([a-z0-9]{1,5})$/i)||[,""])[1].toLowerCase();
 const admIco=(it)=>{if(it.dossier){const c=ADM_COLS[(ADM.zone==="paie"?0:admMeta(it.id).c)??0]||ADM_COLS[0];return `<span class="adm-fi" style="--fc:${c}" aria-hidden="true"></span>`}
   const e=admExt(it.nom);return `<span class="adm-doc ${e==="pdf"?"pdf":/^(xlsx?|csv)$/.test(e)?"xls":/^(docx?|odt)$/.test(e)?"doc":/^(jpe?g|png|heic|webp)$/.test(e)?"img":""}" aria-hidden="true">${esc(e.slice(0,3))}</span>`};
-async function admCharger(chemin=ADM.chemin,garderSel=false){const z=ADM.zone;ADM.charge=true;ADM.err="";if(!garderSel){ADM.sel=new Set();ADM.ancre=null}if(admVue())RENDER();
-  try{const r=await admFn("lister",{chemin,zone:z});if(ADM.zone!==z)return;ADM.chemin=r.chemin;ADM.items=r.elements;ADM.web=r.web;ADM.res=null;
-    ADM.arbre[r.chemin]=r.elements.filter(x=>x.dossier).map(x=>({id:x.id,nom:x.nom,enfants:x.enfants}));
-    // le chemin ouvert est déplié dans l'arbre
-    const s=r.chemin.split("/").filter(Boolean);for(let i=0;i<=s.length;i++)ADM.ouverts.add(s.slice(0,i).join("/"));
-    for(let i=0;i<s.length;i++){const p=s.slice(0,i).join("/");if(!ADM.arbre[p])admArbre(p)}
-    if(garderSel)ADM.sel=new Set([...ADM.sel].filter(id=>ADM.items.some(x=>x.id===id)))}
-  catch(e){if(ADM.zone!==z)return;ADM.err=e.message;if(ADM.items==null)ADM.items=[]}
+// 14/12/2026 (fluidité) : un dossier déjà ouvert s'affiche tout de suite (copie gardée en mémoire) puis se met à jour en arrière-plan ;
+// un dossier jamais ouvert affiche aussitôt son chemin et « Chargement… » ; une réponse arrivée en retard (clics rapides sur deux dossiers)
+// n'écrase plus le dossier affiché ; si l'ouverture échoue, on revient au dossier d'avant avec le message.
+function admPose(r){ADM.chemin=r.chemin;ADM.items=r.elements;ADM.web=r.web;ADM.res=null;
+  ADM.arbre[r.chemin]=r.elements.filter(x=>x.dossier).map(x=>({id:x.id,nom:x.nom,enfants:x.enfants}));
+  // le chemin ouvert est déplié dans l'arbre
+  const s=r.chemin.split("/").filter(Boolean);for(let i=0;i<=s.length;i++)ADM.ouverts.add(s.slice(0,i).join("/"));
+  for(let i=0;i<s.length;i++){const p=s.slice(0,i).join("/");if(!ADM.arbre[p])admArbre(p)}}
+async function admCharger(chemin=ADM.chemin,garderSel=false){const z=ADM.zone,n=++ADM.seq,avant={chemin:ADM.chemin,items:ADM.items,web:ADM.web,res:ADM.res};
+  const nav=!garderSel&&ADM.items!=null&&(chemin!==ADM.chemin||!!ADM.res),c=nav?ADM.cache[chemin]:null;
+  ADM.charge=true;ADM.err="";if(!garderSel){ADM.sel=new Set();ADM.ancre=null}
+  if(nav){if(c)admPose(c);else{ADM.chemin=chemin;ADM.items=[];ADM.res=null}}
+  if(admVue())RENDER();
+  try{const r=await admFn("lister",{chemin,zone:z});if(ADM.zone!==z)return;ADM.cache[r.chemin]=r;
+    if(n!==ADM.seq)return; // un autre dossier a été demandé entre-temps : cette réponse n'est gardée qu'en mémoire
+    const meme=c&&c.chemin===r.chemin&&JSON.stringify(c.elements)===JSON.stringify(r.elements);
+    admPose(r);ADM.sel=new Set([...ADM.sel].filter(id=>ADM.items.some(x=>x.id===id)));
+    if(meme){ADM.charge=false;const t=document.querySelector("#page .adm-crumb .note");t&&t.remove();return}} // rien n'a changé : pas de redessin
+  catch(e){if(ADM.zone!==z||n!==ADM.seq)return;ADM.err=e.message;delete ADM.cache[chemin];
+    if(nav){ADM.chemin=avant.chemin;ADM.items=avant.items;ADM.web=avant.web;ADM.res=avant.res}if(ADM.items==null)ADM.items=[]}
   ADM.charge=false;if(admVue())RENDER()}
 async function admArbre(p){const z=ADM.zone;try{const r=await admFn("arbre",{chemin:p,zone:z});if(ADM.zone!==z)return;ADM.arbre[p]=r.dossiers;if(admVue())RENDER()}catch(e){}finally{if(ADM.zone===z)ADM.enCours.delete(p)}}
 const admSel=()=>(ADM.res||ADM.items||[]).filter(x=>ADM.sel.has(x.id));
