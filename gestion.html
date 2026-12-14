@@ -564,6 +564,20 @@ tr.ne td{border-top:1px solid var(--line)}
 .adm-tl{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .adm-tl:hover,.adm-tl:focus-visible{background:var(--turq-soft)}
 .adm-list{overflow:auto;max-height:70vh;min-height:300px}
+.adm-vis{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.82);display:grid;grid-template-rows:auto minmax(0,1fr);color:#fff;font-family:var(--body,inherit)}
+.adm-vis-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:52px;box-sizing:border-box}
+.adm-vis-nom{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.adm-vis-cpt{font-size:12.5px;opacity:.7;white-space:nowrap}
+.adm-vis-b{all:unset;cursor:pointer;font-size:13px;padding:7px 12px;border-radius:999px;color:#fff;white-space:nowrap}
+.adm-vis-b:hover,.adm-vis-b:focus-visible{background:rgba(255,255,255,.16)}.adm-vis-b:not([href]):not(button){opacity:.4;pointer-events:none}
+.adm-vis-x{font-size:18px;line-height:1;padding:7px 11px}
+.adm-vis-corps{display:flex;align-items:center;justify-content:center;min-height:0;min-width:0;padding:0 64px 22px;cursor:zoom-out}
+.adm-vis-cadre{width:min(1100px,100%);height:100%;border:0;border-radius:6px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:auto}
+.adm-vis-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:4px;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:auto;background:#fff}
+.adm-vis-msg{font-size:14px;opacity:.85;cursor:auto}
+.adm-vis-nav{all:unset;cursor:pointer;position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:28px;line-height:44px;text-align:center;z-index:1}
+.adm-vis-nav:hover,.adm-vis-nav:focus-visible{background:rgba(255,255,255,.22)}.adm-vis-nav.prec{left:10px}.adm-vis-nav.suiv{right:10px}
+@media (max-width:700px){.adm-vis-corps{padding:0 6px 10px}.adm-vis-b[data-vtab]{display:none}.adm-vis-nav{top:auto;bottom:14px;transform:none}}
 .adm-list table td{border-bottom-color:var(--line-soft)}
 .adm-th{all:unset;cursor:pointer}
 .adm-it{cursor:default;user-select:none}.adm-it:hover{background:var(--surface-2)}.adm-it.sel{background:var(--turq-soft)}.adm-it:focus-visible{outline:2px solid var(--turq);outline-offset:-2px}
@@ -2965,14 +2979,42 @@ const ADM_OFFICE=/\.(docx?|docm|dotx|xlsx?|xlsm|xlsb|csv|pptx?|pptm|ppsx|odt|ods
 const admAppli=n=>/\.(xls|ods|csv)/i.test(n)?"Excel":/\.(ppt|pps|odp)/i.test(n)?"PowerPoint":"Word";
 const admProto=n=>({Excel:"ms-excel",PowerPoint:"ms-powerpoint",Word:"ms-word"})[admAppli(n)];
 function admModifUrl(r){const u=r.web||"";return /\/_layouts\/15\/Doc\.aspx/i.test(u)?(/[?&]action=/i.test(u)?u.replace(/([?&]action=)[^&]*/i,"$1edit"):u+"&action=edit"):(u||r.apercu||r.telecharger)}
-async function admOuvrir(x,enLigne=false){const off=ADM_OFFICE.test(x.nom),w=(enLigne&&off)||!off?window.open("","_blank"):null; // onglet ouvert avant l'attente, sinon bloqué
+// 14/12/2026 : visionneuse façon Drive. PDF, images et autres fichiers s'affichent DANS la page, sur un fond sombre semi-transparent :
+// nom en haut, Télécharger, Ouvrir dans un onglet, ✕ ; Échap ou clic sur le fond pour fermer ; flèches ← → pour passer au fichier voisin du dossier.
+const ADM_IMG=/\.(jpe?g|png|gif|webp|bmp|svg)$/i;let admVis=null;
+function admVisFermer(){if(!admVis)return;admVis.el.remove();admVis=null}
+function admVisListe(){const L=ADM.res||ADM.items||[],o=[...document.querySelectorAll("#page tr[data-adi]")].map(r=>r.dataset.adi);
+  return o.map(id=>L.find(x=>x.id===id)).filter(x=>x&&!x.dossier&&!ADM_OFFICE.test(x.nom))}
+async function admVisio(x,liste){if(!liste)liste=admVisListe();if(!liste.some(y=>y.id===x.id))liste=[x];
+  if(!admVis){const el=document.createElement("div");el.className="adm-vis";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");
+    el.innerHTML=`<div class="adm-vis-bar"><span class="adm-vis-nom"></span><span class="adm-vis-cpt"></span><span class="adm-grow"></span><a class="adm-vis-b" data-vdl title="Télécharger">Télécharger</a><a class="adm-vis-b" data-vtab target="_blank" rel="noopener" title="Ouvrir dans un onglet">Ouvrir dans un onglet</a><button class="adm-vis-b adm-vis-x" data-vx title="Fermer (Échap)" aria-label="Fermer">✕</button></div><button class="adm-vis-nav prec" data-vp aria-label="Fichier précédent">‹</button><button class="adm-vis-nav suiv" data-vn aria-label="Fichier suivant">›</button><div class="adm-vis-corps"></div>`;
+    el.addEventListener("click",e=>{e.stopPropagation();const t=e.target;if(t.closest("[data-vx]")||t===el||t.classList.contains("adm-vis-corps"))return admVisFermer();
+      if(t.closest("[data-vp]"))return admVisPas(-1);if(t.closest("[data-vn]"))return admVisPas(1)});
+    document.body.appendChild(el);admVis={el,n:0}}
+  const v=admVis,n=++v.n,i=liste.findIndex(y=>y.id===x.id),q=s=>v.el.querySelector(s),corps=q(".adm-vis-corps");v.x=x;v.liste=liste;
+  q(".adm-vis-nom").textContent=x.nom;q(".adm-vis-cpt").textContent=liste.length>1?`${i+1} / ${liste.length}`:"";
+  q("[data-vp]").hidden=i<=0;q("[data-vn]").hidden=i<0||i>=liste.length-1;q("[data-vdl]").removeAttribute("href");q("[data-vtab]").removeAttribute("href");
+  corps.innerHTML=`<div class="adm-vis-msg">Chargement…</div>`;q("[data-vx]").focus();
+  try{const r=await admFn("lien",{id:x.id});if(admVis!==v||v.n!==n)return;
+    if(r.telecharger)q("[data-vdl]").href=r.telecharger;if(r.apercu||r.web)q("[data-vtab]").href=r.apercu||r.web;
+    if(ADM_IMG.test(x.nom)&&r.telecharger){const im=new Image();im.alt=x.nom;im.className="adm-vis-img";im.onload=()=>{if(admVis===v&&v.n===n){corps.innerHTML="";corps.appendChild(im)}};
+      im.onerror=()=>{if(admVis===v&&v.n===n)corps.innerHTML=r.apercu?`<iframe class="adm-vis-cadre" title="${esc(x.nom)}" src="${esc(r.apercu)}"></iframe>`:`<div class="adm-vis-msg">Image illisible ici : utilise « Télécharger ».</div>`};im.src=r.telecharger}
+    else if(r.apercu)corps.innerHTML=`<iframe class="adm-vis-cadre" title="${esc(x.nom)}" src="${esc(r.apercu)}" allow="fullscreen"></iframe>`;
+    else corps.innerHTML=`<div class="adm-vis-msg">Pas d'aperçu pour ce type de fichier : utilise « Télécharger ».</div>`}
+  catch(e){if(admVis===v&&v.n===n)corps.innerHTML=`<div class="adm-vis-msg">${esc(e.message)}</div>`}}
+function admVisPas(d){const v=admVis;if(!v)return;const i=v.liste.findIndex(y=>y.id===v.x.id),y=v.liste[i+d];if(y)admVisio(y,v.liste)}
+// tant que la visionneuse est ouverte, le clavier est pour elle seule (Suppr, Entrée… n'agissent pas sur la liste derrière)
+window.addEventListener("keydown",e=>{if(!admVis)return;e.stopImmediatePropagation();const k=e.key;
+  if(k==="Escape"){e.preventDefault();admVisFermer()}else if(k==="ArrowLeft"){e.preventDefault();admVisPas(-1)}else if(k==="ArrowRight"){e.preventDefault();admVisPas(1)}
+  else if(k==="Tab"){const F=[...admVis.el.querySelectorAll("a[href],button:not([hidden])")],a=document.activeElement,j=F.indexOf(a);e.preventDefault();(F[(j+(e.shiftKey?-1:1)+F.length)%F.length]||F[0]).focus()}
+  else if(!e.ctrlKey&&!e.metaKey&&k!=="F5"&&k!=="F12")e.preventDefault()},true);
+async function admOuvrir(x,enLigne=false){const off=ADM_OFFICE.test(x.nom),w=enLigne&&off?window.open("","_blank"):null; // onglet ouvert avant l'attente, sinon bloqué
+  if(!off)return admVisio(x);
   try{const r=await admFn("lien",{id:x.id});
     if(ADM_OFFICE.test(x.nom)&&r.bureau&&!enLigne){location.href=`${admProto(x.nom)}:ofe|u|${r.bureau}`;
       toast(`${admAppli(x.nom)} s'ouvre sur le PC (la première fois, Chrome demande « Ouvrir ${admAppli(x.nom)} ? » : coche « Toujours autoriser »). Tes modifications sont enregistrées directement ici.`);return}
     if(ADM_OFFICE.test(x.nom)){const u=admModifUrl(r);if(w)w.location=u;else window.open(u,"_blank");return}
     // 14/12/2026 : PDF, images et autres fichiers s'affichent tout de suite dans un onglet (aperçu SharePoint), sans téléchargement ; « Télécharger » reste au clic droit
-    if(r.apercu&&w){w.location=r.apercu;return}
-    if(w)w.close();
     if(!r.telecharger)throw new Error("Pas de lien pour ce fichier.");location.href=r.telecharger;
     toast(`« ${x.nom} » s'ouvre avec le logiciel du PC (en bas ou en haut à droite de Chrome si ça ne s'ouvre pas tout seul).`)}
   catch(e){if(w)w.close();toast(e.message)}}
