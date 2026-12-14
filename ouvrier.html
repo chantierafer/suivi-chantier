@@ -257,13 +257,13 @@ function cartesEspace(){const d=E.docs||{},L=d.elements||[],rec=Date.now()-14*86
   const m=E.moi||{},gestion=m.admin||Object.values(m.droits||{}).some(v=>v>=1);
   return `<section class="carte"><h2>Mes documents</h2>${docs}</section>
     <section class="carte"><h2>Mes demandes</h2><div class="ligne"><button class="btn" type="button" data-dem="document">Demander un document</button><button class="btn ghost" type="button" data-dem="conge">Poser un congé</button><button class="btn ghost" type="button" data-dem="absence">Signaler une absence</button></div>${dem||`<span class="note">Aucune demande en cours.</span>`}</section>
-    <section class="carte"><h2>Mon compte</h2><div class="drow"><span>Adresse<small>${esc(m.email||"")}</small></span></div><div class="ligne"><button class="btn ghost" type="button" data-mdp>Changer mon mot de passe</button>${gestion?`<a class="btn ghost" href="gestion.html">Ouvrir la gestion AFER</a>`:""}<button class="btn ghost" type="button" data-sortie>Se déconnecter</button></div></section>`}
+    <section class="carte"><h2>Mon compte</h2><div class="drow"><span>Adresse<small>${esc(m.email||"")}</small></span></div><div class="ligne"><button class="btn ghost" type="button" data-mdp>Changer mon mot de passe</button>${gestion&&window.top===window.self?`<a class="btn ghost" href="gestion.html">Ouvrir la gestion AFER</a>`:""}<button class="btn ghost" type="button" data-sortie>Se déconnecter</button></div></section>`}
 function espaceClic(e){const t=e.target;let el;
   if(el=t.closest("[data-doc]")){const w=window.open("","_blank");fonctionAdm("mon_lien",{id:el.dataset.doc}).then(r=>{const u=r.apercu||r.telecharger;if(w)w.location=u;else location.href=u},x=>{if(w)w.close();alerte(x.message)});return true}
   if(el=t.closest("[data-tout]")){E.tout=E.tout===el.dataset.tout?null:el.dataset.tout;D?afficher():chargerCompte();return true}
   if(el=t.closest("[data-dem]")){demOuvrir(el.dataset.dem);return true}
   if(t.closest("[data-mdp]")){mdpOuvrir();return true}
-  if(t.closest("[data-sortie]")){C.auth.signOut().finally(()=>location.replace(location.pathname));return true}
+  if(t.closest("[data-sortie]")){C.auth.signOut().finally(()=>{if(window.top!==window.self){try{window.top.location.replace("gestion.html");return}catch(e){}}location.replace(location.pathname)});return true} // dans le cadre de la gestion : la déconnexion ramène toute la page à la connexion
   return false}
 function alerte(msg){const d=document.createElement("div");d.className="box bad";d.innerHTML=`<b>${esc(msg)}</b>`;$m.prepend(d);setTimeout(()=>d.remove(),5000)}
 function ovFormulaire(titre,html,envoyer){const ov=document.createElement("div");ov.className="ov";ov.id="depf";

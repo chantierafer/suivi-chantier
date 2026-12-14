@@ -71,7 +71,7 @@ a{color:var(--turq-ink)}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:#7BD39A}
 .live.off::before{background:#F2B04A}
 .main{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
-.view{min-height:0;overflow-y:auto}
+.view{min-height:0;overflow-y:auto;grid-row:2;grid-column:1} /* 14/12/2026 : toujours la 2e rangée, même sans bandeau d'alertes (sinon Chantiers SDB et Mon espace réduits à une bande de 150 px) */
 #v-sdb,#v-esp{overflow:hidden}
 #v-sdb iframe,#v-esp iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
 .page{max-width:1280px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
@@ -736,6 +736,8 @@ function showLogin(msg){showGate(`<h2>Connexion AFER</h2>${msg?`<p>${esc(msg)}</
     if(error){er.textContent=/fetch|network/i.test(error.message)?"Pas de connexion internet.":"Adresse ou mot de passe incorrect.";er.hidden=false;b.disabled=false;return}
     enter(data.session)})}
 async function start(){
+  // 14/12/2026 : la gestion ne s'affiche jamais dans un cadre d'elle-même (sinon menu et fenêtres en double) : on remonte à la page entière
+  try{if(window.top!==window.self&&window.top.location.origin===location.origin){window.top.location.replace("gestion.html"+location.hash);return}}catch(e){}
   if(!SB_URL||!window.supabase)return showGate("<h2>Version en ligne seulement</h2><p>Le tableau de bord lit les chantiers dans la base : il s'ouvre depuis le lien de l'appli.</p>");
   C=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data:{session}}=await C.auth.getSession();
@@ -758,8 +760,8 @@ async function enter(session){
   if(!MOI.admin)appliquerDroits(); // le menu QG 3D est ajouté par qg3d.js
   menuEspace();
   route(location.hash.slice(1));
-  listen();setInterval(()=>{if(document.visibilityState==="visible")pull().then(RENDER)},60000);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull().then(RENDER)})}
+  listen();setInterval(()=>{if(document.visibilityState==="visible")pull().then(RENDER_FOND)},60000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull().then(RENDER_FOND)})}
 
 // V22 : menu limité aux fenêtres ouvertes à ce compte (la base refuse de toute façon le reste)
 function appliquerDroits(){document.querySelectorAll(".nav[data-view]").forEach(b=>{b.hidden=!vueOk(b.dataset.view)||b.dataset.view==="acces"});
@@ -784,7 +786,7 @@ async function pull(){
   if(online)try{const {data}=await C.from("parametres").select("cle,valeur").in("cle",["catalogue","bpu","devis_compteur","devis_reglages"]);if(data){const p={};data.forEach(r=>p[r.cle]=r.valeur);PAR=p;LIBC=null}}catch(e){}
   const l=$("#live");l.textContent=online?"En direct":"Hors ligne";l.classList.toggle("off",!online)}
 let tm=null;
-function listen(){const again=()=>{clearTimeout(tm);tm=setTimeout(()=>pull().then(RENDER),1200)};
+function listen(){const again=()=>{clearTimeout(tm);tm=setTimeout(()=>pull().then(RENDER_FOND),1200)};
   C.channel("gestion").on("postgres_changes",{event:"*",schema:"public",table:"elements"},again).on("postgres_changes",{event:"*",schema:"public",table:"chantiers"},again)
     .on("postgres_changes",{event:"*",schema:"public",table:"gestion"},again).subscribe()}
 const gt=t=>G[t]||{};
@@ -3059,6 +3061,16 @@ const TITRES={dash:"Tableau de bord",plan:"Planning global",renta:"Rentabilité"
 const VUE_DROIT={dash:"dash",plan:"plan",qg:"plan",res:"res",cli:"cli",adm:"admin",paie:"paie"};
 const vueOk=v=>v==="esp"?!!MOI.personne:MOI.admin||(VUE_DROIT[v]&&peut(VUE_DROIT[v]));
 const premiereVue=()=>["dash","plan","res","cli","adm","paie"].find(vueOk)||"adm";
+// 14/12/2026 : rafraîchissement automatique (direct, minuterie, retour sur l'onglet). Si on est en train de taper dans un champ de la page
+// (frappe de moins de 30 s), on ne redessine pas tout de suite : ni le texte tapé ni le curseur ne sont perdus ; on redessine dès qu'on a fini.
+let saisieLe=0,fondTm=null;
+document.addEventListener("input",e=>{if(e.target.closest&&e.target.closest("#page"))saisieLe=Date.now()},true);
+function enSaisie(){const a=document.activeElement;if(!a||!a.closest||!a.closest("#page")||a.matches("[data-rk],[data-admq]"))return false;
+  const champ=a.matches("textarea,[contenteditable=''],[contenteditable='true']")||(a.matches("input")&&!/^(checkbox|radio|button|submit|file|range|color)$/.test(a.type));
+  return champ&&Date.now()-saisieLe<30000}
+function RENDER_FOND(){clearTimeout(fondTm);if(!C)return;
+  if(VIEW!=="sdb"&&VIEW!=="esp"&&!popEl&&enSaisie()){buildAll();renderAlerts();fondTm=setTimeout(RENDER_FOND,4000);return}
+  RENDER()}
 function RENDER(){if(!C)return;buildAll();renderAlerts();
   if(VIEW==="sdb"||VIEW==="esp")return;
   if(popEl){needRender=true;return} // une fenêtre est ouverte : on redessine en la fermant
