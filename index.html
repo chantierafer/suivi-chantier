@@ -724,11 +724,11 @@ table.dv input.num{width:90px;text-align:right}
 <body>
 
 <script>/* Gestion AFER (26/10/2026) : le compte AFER qui ouvre le lien simple de l'appli arrive sur le tableau de bord général (gestion.html),
-   qui affiche cette appli dans son onglet « Chantiers SDB » (?sdb=1). Liens technicien et DOMetVIE (?k=) : rien ne change. */
+   qui affiche cette appli dans son onglet « Chantiers SDB » (?sdb=1). Liens technicien et DOMetVIE (?k=) : rien ne change.
+   14/12/2026 : tout le personnel AFER (Djalil, Moncef, salariés) entre par ce même lien ; la gestion envoie chacun sur ses fenêtres ou sur son espace. */
 function versGestion(){try{if(window.top!==window.self)return false;const q=new URLSearchParams(location.search);return !q.has("k")&&!q.has("sdb")&&!q.has("ch")}catch(e){return false}}
 (function(){try{if(window.parent!==window.self&&/gestion\.html$/.test(window.parent.location.pathname))document.documentElement.classList.add("embarque")}catch(e){}
-  try{if(!versGestion())return;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/^sb-.+-auth-token$/.test(k))continue;
-    const v=JSON.parse(localStorage.getItem(k)),u=v&&(v.user||(v.currentSession||{}).user);if(u&&u.email&&!u.is_anonymous){location.replace("gestion.html");return}}}catch(e){}})();
+  try{if(versGestion())location.replace("gestion.html")}catch(e){}})(); // 14/12/2026 : lien unique du personnel AFER = connexion de la gestion, quel que soit le compte (avant : seulement si déjà connecté, sinon l'appli SDB s'ouvrait)
 </script>
 
 <div class="wrap">

@@ -144,7 +144,8 @@ const hDe=t=>{const x=t.match(HRX);return x?+x[1]*60+(+(x[2]||0)):1e4};
 const taches=m=>String(m||"").split("\n").map(t=>t.replace(/^\s*[-•*]\s*/,"").trim()).filter(Boolean).map((t,i)=>[t,i]).sort((a,b)=>hDe(a[0])-hDe(b[0])||a[1]-b[1]).map(x=>x[0]);
 const tacheH=t=>{const x=t.match(HRX);if(!x)return esc(t);const f=(h,m)=>h+"h"+(m||"00");return `<b class="hr">${f(x[1],x[2])} à ${f(x[3],x[4])}</b> ${esc(x[5])}`};
 const court=n=>propre(n).replace(/^Chantier\s+/i,"").replace(/\s+\d{5}$/,"")||"Chantier";
-let jeton=new URLSearchParams(location.search).get("o")||"";
+if(new URLSearchParams(location.search).has("o"))location.replace("./"); // 14/12/2026 : anciens liens personnels (?o=) retirés, chacun se connecte par le lien unique
+let jeton="";
 const COMPTE=!jeton; // V22 : sans lien personnel, connexion par mail + mot de passe
 let E={docs:null,dem:null,moi:null,err:""};
 let D=null,choix=null,vers=null,V=null;

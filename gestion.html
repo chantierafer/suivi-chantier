@@ -747,7 +747,7 @@ async function start(){
 async function enter(session){
   showGate("<p>Chargement des chantiers…</p>");
   // lien technicien ou DOMetVIE (connexion anonyme) : ce tableau de bord est réservé à AFER, on renvoie vers l'appli SDB
-  if(session.user.is_anonymous)return location.replace("./");
+  if(session.user.is_anonymous){await C.auth.signOut({scope:"local"}).catch(()=>{});return showLogin()} // 14/12/2026 : plus de renvoi vers ./ (lien unique = cette page)
   const mc=await C.rpc("mon_compte");
   if(mc.error&&/fetch|network/i.test(mc.error.message))return showGate(`<h2>Pas de connexion internet</h2><p>Réessayez quand le réseau revient.</p><button class="btn pri" onclick="location.reload()">Réessayer</button>`);
   if(!mc.error&&mc.data)MOI=mc.data;
@@ -1592,7 +1592,7 @@ function fiche(r){const t=r.t,d=r.d,C2=colsOf(t),byN={};C2.forEach(c=>byN[c.nom]
   const used=new Set(["ID"]);const sec=(titre,noms,prive)=>{const L=noms.filter(n=>byN[n]);L.forEach(n=>used.add(n));if(!L.length)return"";return `<div class="sec"><b>${esc(titre)}${prive?' <span class="lock">· AFER seul</span>':""}</b>${L.map(n=>`<div class="kv"><span>${esc(n)}</span><span>${val(byN[n],d[n],d,t)}</span></div>`).join("")}</div>`};
   let h=`<div class="head">${avatar(r,"big")}<div><h3>${esc(r.nom)}</h3><div class="note">${esc(r.metier)} · ${esc(r.xid)}${d.Statut?" · "+esc(d.Statut):""}</div></div></div>
     ${d._attente?`<div class="note">⟳ Modification en route vers l'Excel${(gid("excel_ecrire",t+":"+r.xid)||{}).erreur?` : <span class="ph">${esc(gid("excel_ecrire",t+":"+r.xid).erreur)}</span>`:"."}</div>`:""}
-    <div class="row2"><button class="btn sm pri" data-editfiche="${esc(r.id)}">Modifier</button>${r.actif?`<button class="btn sm" data-goplanres="${esc(r.id)}">Affecter dans le planning</button>`:""}${t==="personne"?`<button class="btn sm" data-conge="${esc(r.id)}">+ Absence</button>`:""}${t==="personne"&&r.actif?`<button class="btn sm" data-lienouv="${esc(r.id)}">${(gid("lien_ouvrier",r.id)||{}).actif?"Lien espace ouvrier":"Créer son lien ouvrier"}</button>`:""}</div>${t==="personne"?coutCarte(r):""}${r.veh?vehCarte(r):""}`;
+    <div class="row2"><button class="btn sm pri" data-editfiche="${esc(r.id)}">Modifier</button>${r.actif?`<button class="btn sm" data-goplanres="${esc(r.id)}">Affecter dans le planning</button>`:""}${t==="personne"?`<button class="btn sm" data-conge="${esc(r.id)}">+ Absence</button>`:""}</div>${t==="personne"?coutCarte(r):""}${r.veh?vehCarte(r):""}`;
   if(r.veh){const km=num(d["Kilométrage (dernier relevé)"]),l=num(d["Dernière vidange : km"]),nx=num(d["Prochaine vidange : km"]);
     if(km!=null&&nx!=null){const pc=l!=null&&nx>l?Math.max(0,Math.min(100,(km-l)/(nx-l)*100)):km>=nx?100:null;const f=km>=nx?"bad":km>=nx-1000?"":"ok";
       h+=`<div class="sec gauge ${f}"><b>Vidange</b><div class="kv"><span>Compteur ${km.toLocaleString("fr-FR")} km</span><span>prochaine à ${nx.toLocaleString("fr-FR")} km</span></div>${pc!=null?`<div class="bar"><i style="width:${pc}%"></i></div>`:""}</div>`}}
@@ -3026,7 +3026,7 @@ function vAcces(){if(!MOI.admin)return `<div class="empty">Réservé à l'admini
     ${ACC_MOD.map(([m])=>c.admin?`<td><span class="acc-lv l2">Tout</span></td>`:`<td><button class="acc-lv l${(c.droits||{})[m]||0}" data-acclv="${esc(c.user_id)}|${m}">${ACC_LV[(c.droits||{})[m]||0]}</button></td>`).join("")}
     <td class="wrap">${c.personne?`Planning de <b>${esc(persNom(c.personne))}</b>`:`<span class="note">pas de planning</span>`}<div class="note" title="${esc(c.dossier||"")}">${c.dossier?"Documents : "+esc(c.dossier.split("/").pop()):"pas de dossier de documents"}</div></td>
     <td><button class="btn xs" data-accedit="${esc(c.user_id)}">Modifier…</button></td></tr>`}).join("")||`<tr><td colspan="${ACC_MOD.length+4}" class="wrap">${ACC.charge?"Chargement…":"Aucun compte."}</td></tr>`}</tbody></table></div>
-  <p class="note">Lien à donner à chacun : <b>${esc(new URL("espace.html",location.href).href)}</b> (mail + mot de passe). Devis et factures, Comptabilité, Rentabilité et Chantiers SDB restent réservés aux comptes « Tout » (prix).</p>`}
+  <p class="note">Lien unique à donner à chacun (toi, Moncef, les salariés) : <b>${esc(new URL("./",location.href).href)}</b> (mail + mot de passe). Devis et factures, Comptabilité, Rentabilité et Chantiers SDB restent réservés aux comptes « Tout » (prix).</p>`}
 async function accMaj(uid,patch,msg){try{await admFn("compte_maj",{user_id:uid,...patch});if(msg)toast(msg);await accCharger()}catch(e){toast(e.message);accCharger()}}
 function accPop(c){const pers=resList(r=>r.t==="personne"&&r.actif).sort((a,b)=>a.nom.localeCompare(b.nom,"fr"));
   const dosAuto=pid=>{const r=RES[pid];if(!r)return"";const d=r.d||{};return "RH/Documents du personnel/CDI/"+[String(d.Nom||"").toUpperCase(),d["Prénom"]||""].filter(Boolean).join(" ").trim()};
@@ -3046,7 +3046,7 @@ function accPop(c){const pers=resList(r=>r.t==="personne"&&r.actif).sort((a,b)=>
     try{const r=await admFn("compte_creer",{email,...v,droits:{}});closeFloat();accMdpPop(email,r.motDePasse,r.existant);accCharger()}catch(e){b.disabled=false;toast(e.message)}};
   const m=p.querySelector("[data-mdp]");if(m)m.onclick=async()=>{try{const r=await admFn("compte_mdp",{user_id:c.user_id});closeFloat();accMdpPop(c.email,r.motDePasse,false)}catch(e){toast(e.message)}};
   const a=p.querySelector("[data-act]");if(a)a.onclick=()=>{closeFloat();accMaj(c.user_id,{actif:!c.actif},c.actif?"Compte désactivé : il ne peut plus se connecter.":"Compte réactivé.")}}
-function accMdpPop(email,mdp,existant){const lien=new URL("espace.html",location.href).href;
+function accMdpPop(email,mdp,existant){const lien=new URL("./",location.href).href;
   const txt=existant?`Ce compte existait déjà : son mot de passe actuel ne change pas.`:`Bonjour,\n\nTon espace AFER est prêt : ${lien}\nIdentifiant : ${email}\nMot de passe provisoire : ${mdp}\n\nChange-le à la première connexion (rubrique « Mon compte »).`;
   const p=openModal(`<h3>${existant?"Compte rattaché":"Compte créé"}</h3>${existant?`<p>${esc(txt)}</p>`:`<p class="note">Le mot de passe provisoire ne sera plus affiché ensuite. Envoie ce message à la personne (SMS ou mail) :</p><textarea id="am-t" rows="8" readonly>${esc(txt)}</textarea>`}
     <div class="acts">${existant?"":`<button class="btn sm" data-cp>Copier le message</button>`}<button class="btn sm pri" data-x>Fermer</button></div>`);
