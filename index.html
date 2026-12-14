@@ -2820,7 +2820,7 @@ async function openLinks(){if(!SB.ready){gsay("Disponible dans la version en lig
     <div class="row" style="justify-content:flex-start"><button class="btn" data-new="tech">＋ Lien technicien</button><button class="btn sec" data-new="domevie">＋ Lien DOMetVIE</button><button class="btn sec" data-new="domevie-all">＋ DOMetVIE, tous les chantiers</button></div><div class="row"><button class="btn sec" data-close>Fermer</button></div>`,
   el=>{el.querySelectorAll("[data-cp]").forEach(b=>b.onclick=()=>{const u=linkUrl(b.dataset.cp);try{navigator.clipboard.writeText(u).then(()=>gsay("Lien copié"),()=>gsay("Sélectionnez le lien pour le copier"))}catch(e){gsay("Sélectionnez le lien pour le copier")}});
     el.querySelectorAll("[data-tg]").forEach(b=>b.onclick=async()=>{const x=await SB.c.from("acces").update({actif:b.dataset.on!=="1"}).eq("token",b.dataset.tg);if(x.error)gsay("Modification impossible");openLinks()});
-    el.querySelectorAll("[data-new]").forEach(b=>b.onclick=async()=>{const all=b.dataset.new==="domevie-all";if(CH.key==="_vide"&&!all)return;
+    el.querySelectorAll("[data-new]").forEach(b=>b.onclick=async()=>{const all=b.dataset.new==="domevie-all";if(CH.key==="_vide"&&!all)return;b.disabled=true; /* 14/12/2026 : un double-clic ne crée plus deux liens identiques */
       const x=await SB.c.from("acces").insert({role:all?"domevie":b.dataset.new,chantier_id:all?null:CH.key,libelle:all?"Tous les chantiers":CH.nom});if(x.error)gsay("Création impossible");openLinks()});
     el.querySelectorAll("input[readonly]").forEach(i=>i.onfocus=()=>i.select())})}
 document.getElementById("mlinks").onclick=openLinks;

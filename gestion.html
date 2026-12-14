@@ -1910,7 +1910,10 @@ function chantierDoc(chId){const r=ROWS.find(x=>x.id===chId),g=gid("chantier",ch
 function baseDoc(kind,extra={}){const cli=extra.cli||"",ctx=cli==="dmv"?"st":"pro";
   return{kind,genre:kind==="facture"?"libre":null,numero:null,statut:"brouillon",date:today(),cli,client:cli?clientDoc(cli):{type:"pro",nom:"",adresse1:"",adresse2:"",cp:"",ville:"",pays:"France",siren:"",siret:"",tva:"",tel:"",email:""},chId:"",chantier:{adresse:"",debut:"",duree:""},
     objet:"",contexte:ctx,paiement:mentionsReg().paiement,note:"",options:{details:true,sousTotaux:false,revision:kind==="devis"},validite:"3 mois",echeance:kind==="facture"?addK(today(),30):"",delai:kind==="facture"?"30":"",periode:kind==="facture"?{du:"",au:""}:null,categorie:kind==="facture"?"services":"",parent:null,refDoc:"",lines:[],paiements:[],cree:new Date().toISOString(),...extra}}
-async function dvCreate(d,open=true){if(d.kind==="devis"&&!d.numero){const nu=await numeroterDevis(d);if(!nu)return null;d={...d,numero:nu}}const id=uid("d-");if(!await gput("doc",id,d))return null;DSEL=id;if(open)edOpen(id);return id}
+// 14/12/2026 : un double-clic sur « + Devis / + Facture / + Avoir / Dupliquer » ne crée plus deux documents (et ne consomme plus deux numéros de devis)
+async function dvCreate(d,open=true){if(dvCreate.enCours)return null;dvCreate.enCours=true;
+  try{if(d.kind==="devis"&&!d.numero){const nu=await numeroterDevis(d);if(!nu)return null;d={...d,numero:nu}}const id=uid("d-");if(!await gput("doc",id,d))return null;DSEL=id;if(open)edOpen(id);return id}
+  finally{dvCreate.enCours=false}}
 async function dvDup(id){const s=docById(id);if(!s)return;const d=clone(s);["numero","pdf","emisLe","parent","refDoc","pct","sdb","att","id"].forEach(k=>delete d[k]);
   Object.assign(d,{statut:"brouillon",date:today(),echeance:"",delai:"",paiements:[],cree:new Date().toISOString(),lines:(s.lines||[]).filter(l=>s.sdb?l.st==="val"||l.kind==="titre":true).map(l=>({...l,id:uid("l-")}))});
   if(s.sdb){d.kind="devis";d.cli=s.cli;d.chId=s.chId;delete d.statut;d.statut="brouillon"}
