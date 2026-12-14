@@ -155,6 +155,18 @@ async function enfants(id: string) {
   return out
 }
 let RACINE_WEB = '' // adresse web de la bibliothèque « data - Documents » (pour ouvrir un fichier dans Excel/Word du PC)
+// élément de recherche sans parentReference.path : chemin tiré de son adresse web, sinon relu un par un
+async function avecChemin(x: Any): Promise<Any> {
+  try {
+    if (!RACINE_WEB) RACINE_WEB = (await g(`/drives/${DRIVE()}?$select=webUrl`)).webUrl || ''
+    const w = String(x.webUrl || '')
+    if (RACINE_WEB && w.startsWith(RACINE_WEB + '/') && !w.includes('?')) {
+      const p = decodeURIComponent(w.slice(RACINE_WEB.length + 1)).split('/')
+      if (p[p.length - 1] === x.name) return { ...x, parentReference: { ...(x.parentReference || {}), path: '/drives/' + DRIVE() + '/root:' + (p.length > 1 ? '/' + p.slice(0, -1).join('/') : '') } }
+    }
+    return await parId(x.id)
+  } catch { return x }
+}
 async function lienFichier(it: Any) {
   if (it.folder) throw new Refus('C\'est un dossier')
   let r = await g(`/drives/${DRIVE()}/items/${it.id}?$select=id,name,webUrl,webDavUrl,parentReference,@microsoft.graph.downloadUrl`)
@@ -244,8 +256,11 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
       if (q.length < 2) return { elements: [] }
       const d = await parChemin(z, '')
       if (!d) return { elements: [] }
-      const r = await g(`/drives/${DRIVE()}/root/search(q='${encodeURIComponent(q)}')?$select=${CHAMPS}&$top=200`)
-      return { zone: z.cle, elements: (r.value || []).map((x: Any) => ({ ...item(x), chemin: relatif(x, z) })).filter((x: Any) => x.chemin) }
+      // recherche limitée au dossier de l'espace ; SharePoint ne renvoie pas toujours le chemin du parent : on le retrouve
+      const r = await g(`/drives/${DRIVE()}/items/${d.id}/search(q='${encodeURIComponent(q)}')?$select=${CHAMPS}&$top=200`)
+      const V: Any[] = (r.value || []).slice(0, 200), L: Any[] = []
+      for (let i = 0; i < V.length; i += 10) L.push(...await Promise.all(V.slice(i, i + 10).map((x) => x.parentReference?.path ? x : avecChemin(x))))
+      return { zone: z.cle, elements: L.map((x: Any) => ({ ...item(x), chemin: relatif(x, z) })).filter((x: Any) => x.chemin) }
     }
     case 'inventaire': { // tout ce qu'il y a sous un dossier de l'espace (vérification)
       await exiger(ctx, z, 1)
