@@ -72,8 +72,8 @@ a{color:var(--turq-ink)}
 .live.off::before{background:#F2B04A}
 .main{position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
 .view{min-height:0;overflow-y:auto}
-#v-sdb{overflow:hidden}
-#v-sdb iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+#v-sdb,#v-esp{overflow:hidden}
+#v-sdb iframe,#v-esp iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
 .page{max-width:1280px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;min-width:0}
 
 /* bandeau d'alertes, visible partout */
@@ -615,12 +615,14 @@ tr.ne td{border-top:1px solid var(--line)}
     <div class="grp">Système</div>
     <button class="nav" data-view="sync">Synchronisation</button>
     <button class="nav" data-view="acces">Accès et comptes</button>
+    <button class="nav" data-view="esp" hidden>Mon espace</button>
     <div class="foot"><span class="live" id="live">En direct</span><button id="out">Se déconnecter</button></div>
   </nav>
   <main class="main">
     <div class="alerts" id="alerts" hidden></div>
     <section class="view" id="v-main" aria-live="off"><div class="page" id="page"></div></section>
     <section class="view" id="v-sdb" aria-label="Chantiers SDB" hidden></section>
+    <section class="view" id="v-esp" aria-label="Mon espace" hidden></section>
   </main>
 </div>
 <div id="detail"></div>
@@ -754,6 +756,7 @@ async function enter(session){
   C.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.reload()});
   await pull();gate.hidden=true;$("#app").hidden=false;
   if(!MOI.admin)appliquerDroits(); // le menu QG 3D est ajouté par qg3d.js
+  menuEspace();
   route(location.hash.slice(1));
   listen();setInterval(()=>{if(document.visibilityState==="visible")pull().then(RENDER)},60000);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pull().then(RENDER)})}
@@ -761,7 +764,9 @@ async function enter(session){
 // V22 : menu limité aux fenêtres ouvertes à ce compte (la base refuse de toute façon le reste)
 function appliquerDroits(){document.querySelectorAll(".nav[data-view]").forEach(b=>{b.hidden=!vueOk(b.dataset.view)||b.dataset.view==="acces"});
   document.querySelectorAll(".side .grp").forEach(g=>{let n=g.nextElementSibling,vis=false;while(n&&!n.classList.contains("grp")){if(n.matches(".nav")&&!n.hidden)vis=true;n=n.nextElementSibling}g.hidden=!vis});
-  if(!document.querySelector(".side .mon-espace")){const a=document.createElement("a");a.className="nav mon-espace";a.href="espace.html";a.textContent="Mon espace";const f=document.querySelector(".side .foot");f.parentNode.insertBefore(a,f)}}
+}
+// 14/12/2026 : « Mon espace » s'ouvre DANS la gestion (cadre), le menu de gauche reste le même partout ; seulement pour un compte relié à une fiche Personnel
+function menuEspace(){const b=document.querySelector('.nav[data-view="esp"]');if(b)b.hidden=!vueOk("esp")}
 /* ---------- données ---------- */
 async function fetchAll(q){const out=[];for(let i=0;;i+=1000){const {data,error}=await q().range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)return out}}
 async function pull(){
@@ -3052,10 +3057,10 @@ const VIEWS={dash:vDash,plan:vPlan,renta:vRenta,devis:vDevis,compta:vCompta,res:
 const TITRES={dash:"Tableau de bord",plan:"Planning global",renta:"Rentabilité",devis:"Devis et factures",compta:"Comptabilité",res:"Personnel et matériel",cli:"Clients",sync:"Synchronisation",adm:"Administratif",paie:"Fiches de paie",acces:"Accès et comptes",qg:"QG 3D"};
 // V22 : fenêtre → droit nécessaire (les autres fenêtres : comptes « Tout » seulement)
 const VUE_DROIT={dash:"dash",plan:"plan",qg:"plan",res:"res",cli:"cli",adm:"admin",paie:"paie"};
-const vueOk=v=>MOI.admin||(VUE_DROIT[v]&&peut(VUE_DROIT[v]));
+const vueOk=v=>v==="esp"?!!MOI.personne:MOI.admin||(VUE_DROIT[v]&&peut(VUE_DROIT[v]));
 const premiereVue=()=>["dash","plan","res","cli","adm","paie"].find(vueOk)||"adm";
 function RENDER(){if(!C)return;buildAll();renderAlerts();
-  if(VIEW==="sdb")return;
+  if(VIEW==="sdb"||VIEW==="esp")return;
   if(popEl){needRender=true;return} // une fenêtre est ouverte : on redessine en la fermant
   if(document.activeElement&&document.activeElement.matches&&document.activeElement.matches("[data-rk]")){needRender=true;return}
   const v=$("#v-main"),y=v.scrollTop,sx=[...document.querySelectorAll("#page .scroll")].map(s=>s.scrollLeft);
@@ -3066,10 +3071,11 @@ function RENDER(){if(!C)return;buildAll();renderAlerts();
   if(SEL)renderDetail()}
 function setView(v){VIEW=v;closeFloat();
   document.querySelectorAll(".nav[data-view]").forEach(b=>{if(b.dataset.view===v)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("#v-main").hidden=v==="sdb";$("#v-sdb").hidden=v!=="sdb";document.title=(v==="sdb"?"Chantiers SDB":TITRES[v])+" · Gestion AFER";
-  if(v!=="sdb"){$("#v-main").scrollTop=0;RENDER()}else renderAlerts()}
+  $("#v-main").hidden=v==="sdb"||v==="esp";$("#v-sdb").hidden=v!=="sdb";$("#v-esp").hidden=v!=="esp";document.title=(v==="sdb"?"Chantiers SDB":v==="esp"?"Mon espace":TITRES[v])+" · Gestion AFER";
+  if(v==="esp"&&!$("#v-esp iframe")){const f=document.createElement("iframe");f.title="Mon espace";f.src="espace.html?dans=1";$("#v-esp").appendChild(f)}
+  if(v!=="sdb"&&v!=="esp"){$("#v-main").scrollTop=0;RENDER()}else renderAlerts()}
 function go(v){if(v==="sdb"&&MOI.admin)return openSdb(null);if(!vueOk(v))v=premiereVue();SEL=null;$("#detail").innerHTML="";active=v==="plan"?active:null;history.replaceState(null,"",v==="dash"?location.pathname:"#"+v);setView(v)}
-function route(h){if((h==="sdb"||h.startsWith("sdb="))&&MOI.admin)return openSdb(decodeURIComponent(h.slice(4))||null);const v=h.split("=")[0];setView((VIEWS[v]||v==="qg")&&vueOk(v)?v:premiereVue())}
+function route(h){if((h==="sdb"||h.startsWith("sdb="))&&MOI.admin)return openSdb(decodeURIComponent(h.slice(4))||null);const v=h.split("=")[0];setView((VIEWS[v]||v==="qg"||v==="esp")&&vueOk(v)?v:premiereVue())}
 // L'appli SDB est chargée une fois dans le cadre, puis gardée : on repasse d'un onglet à l'autre sans recharger.
 let frame=null,frameReady=false,pending=null;
 function openSdb(ch){if(!MOI.admin){toast("Le suivi détaillé des chantiers SDB est réservé aux comptes « Tout ».");return}SEL=null;$("#detail").innerHTML="";

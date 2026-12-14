@@ -227,12 +227,14 @@ async function fonctionAdm(action,corps={}){const {data:{session}}=await C.auth.
 async function chargerCompte(){
   if(!C)C=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   const {data:{session}}=await C.auth.getSession();
-  if(!session||session.user.is_anonymous)return connexion();
+  if(!session||session.user.is_anonymous){if(window.top===window.self)return location.replace("./");return connexion()} // 14/12/2026 : une seule page de connexion (lien unique)
   document.getElementById("marque").textContent="AFER · MON ESPACE";
   const r=await C.rpc("mon_espace");
   if(r.error){if(/fetch|network/i.test(r.error.message||""))return erreur("Connexion impossible","Pas de connexion internet. Réessaie quand le réseau revient.",true);
     await C.auth.signOut().catch(()=>{});return connexion(/désactivé/.test(r.error.message)?"Ce compte est désactivé.":/pas d'espace/i.test(r.error.message)?"Ce compte n'a pas encore d'espace AFER : demande à AFER.":"Espace indisponible : "+r.error.message)}
   const mc=await C.rpc("mon_compte");E.moi=mc.data||{};
+  // 14/12/2026 : un compte qui a des fenêtres de gestion voit son espace DANS la gestion (menu de gauche fixe) ; ouvert seul, on l'y renvoie
+  if(window.top===window.self&&(E.moi.admin||["dash","plan","res","cli","admin","paie"].some(m=>((E.moi.droits||{})[m]||0)>0)))return location.replace("gestion.html"+(E.moi.personne?"#esp":""));
   jeton=r.data.jeton||"";E.planning=!!jeton;E.lienCoupe=!!r.data.lien_coupe;
   const [dc,dm]=await Promise.all([fonctionAdm("mes_documents").then(x=>x,x=>({erreur:x.message})),C.rpc("mes_demandes")]);
   E.docs=dc;E.dem=dm.error?[]:dm.data||[];
