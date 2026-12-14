@@ -755,7 +755,8 @@ async function enter(session){
     MOI={admin:!!a.data,droits:{},compte:false}}
   if(!MOI.admin){if(!MOI.actif||!["dash","plan","res","cli","admin","paie"].some(m=>peut(m)))return location.replace("espace.html"); // salarié sans fenêtre de gestion : son espace
     appliquerDroits()}
-  C.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.reload()});
+  admIdxDemarrer(session.user.id);
+  C.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"){admIdxOublier(null);location.reload()}});
   await pull();gate.hidden=true;$("#app").hidden=false;
   if(!MOI.admin)appliquerDroits(); // le menu QG 3D est ajouté par qg3d.js
   menuEspace();
@@ -2811,19 +2812,20 @@ const ADM={zone:"admin",chemin:"",items:null,charge:false,err:"",sel:new Set(),a
 const admVue=()=>VIEW==="adm"||VIEW==="paie";
 const admDroit=(z=ADM.zone)=>z==="paie"?"paie":"admin";
 const admRacine=(z=ADM.zone)=>z==="paie"?"Fiches de paie":"Administratif";
-function admZone(z){if(ADM.zone===z)return;Object.assign(ADM,{zone:z,chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,enCours:new Set(),cache:{}})}
+function admZone(z){if(ADM.zone===z)return;Object.assign(ADM,{zone:z,chemin:"",items:null,charge:false,err:"",sel:new Set(),ancre:null,clip:null,arbre:{},ouverts:new Set([""]),q:"",res:null,onglet:"docs",envoi:null,enCours:new Set(),cache:{}});admIdxAppliquer(false)}
 let MOI={admin:true,droits:{},compte:false}; // remplacé à la connexion (mon_compte)
 const peut=(m,n=1)=>MOI.admin||((MOI.droits||{})[m]||0)>=n;
-const ADM_LECTURE=["lister","arbre","chercher","lien","comptes"];
+const ADM_LECTURE=["lister","arbre","chercher","lien","comptes","index"];
 async function admFn(action,corps={}){if(ADM_LECTURE.includes(action))return admFn0(action,corps);
-  ADM.cache={};try{return await admFn0(action,corps)}finally{ADM.cache={}}} // une modification : les dossiers gardés en mémoire ne sont plus sûrs
+  const z=corps.zone||ADM.zone;ADM_GEN++;ADM.cache={};if(ADM_IDX[z])ADM_IDX[z].perime=true;
+  try{return await admFn0(action,corps)}finally{ADM_GEN++;ADM.cache={};admIdxBientot(z)}} // une modification : les dossiers gardés ne sont plus sûrs, la liste est relue juste après
 async function admFn0(action,corps={}){
   const {data:{session}}=await C.auth.getSession();if(!session)throw new Error("Connexion expirée : recharge la page.");
   let r;try{r=await fetch(SB_URL+"/functions/v1/administratif",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({action,zone:ADM.zone,...corps})})}
   catch(e){throw new Error("Pas de connexion internet.")}
   if(r.status===404){const t=await r.text();if(/NOT_FOUND|not found/i.test(t)&&!/introuvable/i.test(t))throw new Error("La fonction « administratif » n'est pas encore installée dans Supabase (voir supabase/MISE-EN-PLACE-V22.md).")}
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erreur||j.message||("Erreur "+r.status));
-  const z=corps.zone||ADM.zone;if(z==="paie"&&["lister","arbre","chercher","inventaire"].includes(action)&&j.zone!=="paie")throw new Error("La fonction « administratif » de Supabase n'est pas à jour (V23) : la fenêtre Fiches de paie reste fermée tant qu'elle n'est pas installée.");
+  const z=corps.zone||ADM.zone;if(z==="paie"&&["lister","arbre","chercher","inventaire","index"].includes(action)&&j.zone!=="paie")throw new Error("La fonction « administratif » de Supabase n'est pas à jour (V23) : la fenêtre Fiches de paie reste fermée tant qu'elle n'est pas installée.");
   return j}
 const admMeta=id=>gid("admmeta",id)||{};
 const admTaille=o=>o<1024?o+" o":o<1048576?Math.round(o/1024)+" Ko":(o/1048576).toLocaleString("fr-FR",{maximumFractionDigits:1})+" Mo";
@@ -2833,21 +2835,56 @@ const admIco=(it)=>{if(it.dossier){const c=ADM_COLS[(ADM.zone==="paie"?0:admMeta
 // 14/12/2026 (fluidité) : un dossier déjà ouvert s'affiche tout de suite (copie gardée en mémoire) puis se met à jour en arrière-plan ;
 // un dossier jamais ouvert affiche aussitôt son chemin et « Chargement… » ; une réponse arrivée en retard (clics rapides sur deux dossiers)
 // n'écrase plus le dossier affiché ; si l'ouverture échoue, on revient au dossier d'avant avec le message.
-function admPose(r){ADM.chemin=r.chemin;ADM.items=r.elements;ADM.web=r.web;ADM.res=null;
+// 14/12/2026 (liste gardée) : l'appli garde la liste complète de l'espace (dossiers et noms de fichiers, jamais leur contenu), reçue
+// d'un coup de la fonction (action index, mêmes droits que lister). Ouvrir n'importe quel dossier, déplier l'arbre et chercher par nom
+// deviennent immédiats ; les fichiers restent dans SharePoint (Excel/Word du PC ouvrent et enregistrent toujours en direct).
+// Justesse : chaque dossier ouvert est quand même relu aussitôt (lister) ; la liste est relue en arrière-plan à l'ouverture de la fenêtre
+// si elle a plus de 3 min, toutes les 3 min tant que la fenêtre est affichée, et juste après chaque modification faite ici ; une liste
+// demandée avant ou pendant une modification est jetée. Stockage : Administratif seulement, par compte, effacé à la déconnexion ;
+// la liste des fiches de paie reste en mémoire (jamais écrite dans le navigateur).
+let ADM_UID="",ADM_GEN=0,ADM_IDXT=null;const ADM_IDX={},ADM_IDXEN={},ADM_IDXK="afer-admidx:",ADM_FRAIS=180000;
+const admIdxCle=()=>ADM_IDXK+ADM_UID+":admin";
+function admIdxOublier(garder){try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(ADM_IDXK)&&k!==garder)localStorage.removeItem(k)}}catch(e){}}
+function admIdxDemarrer(uid){ADM_UID=uid||"";admIdxOublier(peut("admin")?admIdxCle():null);if(!peut("admin"))return;
+  try{const j=JSON.parse(localStorage.getItem(admIdxCle())||"null");if(j&&j.zone==="admin"&&Array.isArray(j.elements))admIdxBatir("admin",j,j.at,true)}catch(e){}}
+function admIdxBatir(z,r,at,vieux=false){const D={"":[]},W={"":r.web||""},L=[];
+  for(const x of r.elements){const {dans,web,...it}=x,k=dans||"";(D[k]||(D[k]=[])).push(it);L.push({...it,dans:k});
+    if(x.dossier){const c=k?k+"/"+x.nom:x.nom;D[c]||(D[c]=[]);W[c]=web||""}}
+  ADM_IDX[z]={zone:z,at,web:r.web||"",L,D,W,vieux,perime:false};if(ADM.zone===z)admIdxAppliquer()}
+function admIdxAppliquer(dessiner=true){const I=ADM_IDX[ADM.zone];if(!I||I.perime)return;
+  for(const [c,L] of Object.entries(I.D)){const k=ADM.cache[c];if(!k||(k.at||0)<I.at)ADM.cache[c]={zone:I.zone,chemin:c,web:I.W[c]||"",elements:L,at:I.at};
+    ADM.arbre[c]=L.filter(x=>x.dossier).map(x=>({id:x.id,nom:x.nom,enfants:x.enfants}))}
+  // le dossier affiché, s'il est plus ancien que la liste et différent, est remplacé (sélection gardée)
+  const c=ADM.cache[ADM.chemin];if(ADM.items&&!ADM.res&&!ADM.charge&&c&&c.at===I.at&&(ADM.itemsAt||0)<I.at&&JSON.stringify(c.elements)!==JSON.stringify(ADM.items)){
+    admPose(c);ADM.sel=new Set([...ADM.sel].filter(id=>ADM.items.some(x=>x.id===id)))}
+  if(dessiner&&admVue()&&!enSaisie())RENDER()}
+async function admIdxCharger(z=ADM.zone,force=false){const I=ADM_IDX[z];if(ADM_IDXEN[z]||!peut(admDroit(z)))return;
+  if(!force&&I&&!I.vieux&&!I.perime&&Date.now()-I.at<ADM_FRAIS)return;
+  ADM_IDXEN[z]=true;const gen=ADM_GEN,at=Date.now();let encore=false;
+  try{const r=await admFn0("index",{zone:z});if(r.zone!==z)return;
+    if(gen!==ADM_GEN){encore=true;return} // une modification a eu lieu pendant la lecture : cette liste n'est pas sûre
+    admIdxBatir(z,r,at);if(z==="admin"&&ADM_UID)try{localStorage.setItem(admIdxCle(),JSON.stringify({zone:z,at,web:r.web,elements:r.elements}))}catch(e){}}
+  catch(e){}finally{ADM_IDXEN[z]=false;if(encore)admIdxBientot(z)}}
+function admIdxBientot(z){clearTimeout(ADM_IDXT);ADM_IDXT=setTimeout(()=>admIdxCharger(z,true),1200)}
+setInterval(()=>{if(admVue()&&document.visibilityState==="visible")admIdxCharger(ADM.zone)},60000);
+const admNorm=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function admChercherLocal(q){const I=ADM_IDX[ADM.zone];if(!I)return null;const m=admNorm(q).split(/\s+/).filter(Boolean);if(!m.length)return null;
+  return I.L.filter(x=>{const n=admNorm(x.nom);return m.every(w=>n.includes(w))}).slice(0,500).map(({dans,...x})=>({...x,chemin:dans?dans+"/"+x.nom:x.nom}))}
+function admPose(r){ADM.chemin=r.chemin;ADM.items=r.elements;ADM.web=r.web;ADM.res=null;ADM.itemsAt=r.at||Date.now();
   ADM.arbre[r.chemin]=r.elements.filter(x=>x.dossier).map(x=>({id:x.id,nom:x.nom,enfants:x.enfants}));
   // le chemin ouvert est déplié dans l'arbre
   const s=r.chemin.split("/").filter(Boolean);for(let i=0;i<=s.length;i++)ADM.ouverts.add(s.slice(0,i).join("/"));
   for(let i=0;i<s.length;i++){const p=s.slice(0,i).join("/");if(!ADM.arbre[p])admArbre(p)}}
 async function admCharger(chemin=ADM.chemin,garderSel=false){const z=ADM.zone,n=++ADM.seq,avant={chemin:ADM.chemin,items:ADM.items,web:ADM.web,res:ADM.res};
-  const nav=!garderSel&&ADM.items!=null&&(chemin!==ADM.chemin||!!ADM.res),c=nav?ADM.cache[chemin]:null;
+  const nav=!garderSel&&(ADM.items==null||chemin!==ADM.chemin||!!ADM.res),c=nav?ADM.cache[chemin]:null;
   ADM.charge=true;ADM.err="";if(!garderSel){ADM.sel=new Set();ADM.ancre=null}
   if(nav){if(c)admPose(c);else{ADM.chemin=chemin;ADM.items=[];ADM.res=null}}
   if(admVue())RENDER();
-  try{const r=await admFn("lister",{chemin,zone:z});if(ADM.zone!==z)return;ADM.cache[r.chemin]=r;
+  try{const at=Date.now(),gen=ADM_GEN,r=await admFn("lister",{chemin,zone:z});if(ADM.zone!==z)return;r.at=at;if(gen===ADM_GEN)ADM.cache[r.chemin]=r;
     if(n!==ADM.seq)return; // un autre dossier a été demandé entre-temps : cette réponse n'est gardée qu'en mémoire
     const meme=c&&c.chemin===r.chemin&&JSON.stringify(c.elements)===JSON.stringify(r.elements);
     admPose(r);ADM.sel=new Set([...ADM.sel].filter(id=>ADM.items.some(x=>x.id===id)));
-    if(meme){ADM.charge=false;const t=document.querySelector("#page .adm-crumb .note");t&&t.remove();return}} // rien n'a changé : pas de redessin
+    if(meme&&ADM.items.length){ADM.charge=false;const t=document.querySelector("#page .adm-crumb .note");t&&t.remove();return}} // rien n'a changé : pas de redessin
   catch(e){if(ADM.zone!==z||n!==ADM.seq)return;ADM.err=e.message;delete ADM.cache[chemin];
     if(nav){ADM.chemin=avant.chemin;ADM.items=avant.items;ADM.web=avant.web;ADM.res=avant.res}if(ADM.items==null)ADM.items=[]}
   ADM.charge=false;if(admVue())RENDER()}
@@ -2859,6 +2896,7 @@ function vPaie(){admZone("paie");return vExplorateur()}
 function vExplorateur(){const paie=ADM.zone==="paie";
   if(!peut(admDroit()))return `<div class="empty">Pas d'accès à cette fenêtre.</div>`;
   if(ADM.items==null&&!ADM.charge)setTimeout(()=>admCharger(""),0);
+  setTimeout(()=>admIdxCharger(ADM.zone),0);
   const dem=Object.entries(gt("demande")).map(([id,d])=>({id,...d})).sort((a,b)=>String(b.at).localeCompare(String(a.at))),nbDem=dem.filter(d=>d.statut==="nouvelle").length;
   const onglets=`<div class="seg adm-tabs" role="tablist">${(paie?[["docs","Documents"],["hist","Historique"]]:[["docs","Documents"],["dem","Demandes"+(nbDem?` (${nbDem})`:"")],["hist","Historique"]]).map(([k,t])=>`<button role="tab" aria-selected="${ADM.onglet===k}" data-admtab="${k}">${t}</button>`).join("")}</div>`;
   const tete=paie?`<div class="topline"><div><h2>Fiches de paie</h2><p>Les fiches de paie, rangées à part du reste : « Salariés actuels » et « Anciens salariés ». Elles sont dans SharePoint (data - Documents › Fiches de paie AFER), hors de l'espace Administratif. Seuls les comptes qui ont le droit « Fiches de paie » ouvrent cette fenêtre ; chaque salarié voit les siennes, et seulement les siennes, dans son espace.</p></div>${onglets}</div>`
@@ -2954,7 +2992,7 @@ async function admEnvoyer(liste,base,z=ADM.zone){ // liste : [{f:File, rel:"sous
         for(let a=0;a<f.size;a+=T){const e=Math.min(f.size,a+T);const r=await fetch(s.url,{method:"PUT",headers:{"Content-Range":`bytes ${a}-${e-1}/${f.size}`},body:f.slice(a,e)});if(!r.ok&&r.status!==202)throw new Error("SharePoint "+r.status);
           if(ADM.zone===z){ADM.envoi=`Envoi ${i+1}/${liste.length} : ${f.name} (${Math.round(e/f.size*100)} %)`;if(admVue())RENDER()}}}
       ok++}catch(e){ko.push(f.name+" : "+e.message)}}
-  toast(ko.length?`${ok} déposé(s), ${ko.length} en échec — ${ko[0]}`:`${plural(ok,"fichier déposé","fichiers déposés")}.`);if(ADM.zone!==z)return;ADM.envoi=null;ADM.arbre={};await admCharger(ADM.chemin)}
+  toast(ko.length?`${ok} déposé(s), ${ko.length} en échec — ${ko[0]}`:`${plural(ok,"fichier déposé","fichiers déposés")}.`);ADM_GEN++;ADM.cache={};admIdxBientot(z);if(ADM.zone!==z)return;ADM.envoi=null;ADM.arbre={};await admCharger(ADM.chemin)}
 async function admLireDepot(dt){const out=[],entries=[...dt.items||[]].map(x=>x.webkitGetAsEntry&&x.webkitGetAsEntry()).filter(Boolean);
   if(!entries.length){[...dt.files].forEach(f=>out.push({f,rel:""}));return out}
   const lireDos=d=>new Promise(r=>{const rd=d.createReader(),all=[];const suite=()=>rd.readEntries(es=>{if(!es.length)return r(all);all.push(...es);suite()},()=>r(all));suite()});
@@ -3002,8 +3040,12 @@ document.addEventListener("keydown",e=>{if(!admVue()||popEl||e.target.closest&&e
   else if(k==="f2"&&ADM.sel.size===1){e.preventDefault();admAct("renommer")}else if(k==="delete"&&ADM.sel.size){e.preventDefault();admAct("supprimer")}
   else if(k==="enter"&&ADM.sel.size===1){const x=admSel()[0];if(x){e.preventDefault();x.dossier?admCharger(x.chemin||(ADM.chemin?ADM.chemin+"/":"")+x.nom):admAct("ouvrir")}}
   else if(k==="backspace"&&ADM.chemin&&!ADM.res){e.preventDefault();admCharger(ADM.chemin.split("/").slice(0,-1).join("/"))}});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches&&e.target.matches("[data-admq]")){e.preventDefault();const v=e.target.value.trim();ADM.q=v;if(v.length<2){ADM.res=null;RENDER();return}
-  const z=ADM.zone;admFn("chercher",{q:v,zone:z}).then(r=>{if(ADM.zone!==z)return;ADM.res=r.elements;ADM.sel=new Set();RENDER()}).catch(x=>toast(x.message))}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches&&e.target.matches("[data-admq]")){e.preventDefault();clearTimeout(ADM.qT);const v=e.target.value.trim();ADM.q=v;if(v.length<2){ADM.res=null;RENDER();return}
+  const z=ADM.zone,loc=admChercherLocal(v);if(loc){ADM.res=loc;ADM.sel=new Set();RENDER()}
+  admFn("chercher",{q:v,zone:z}).then(r=>{if(ADM.zone!==z||ADM.q!==v)return;const vu=new Set((ADM.res||[]).map(x=>x.id));ADM.res=loc?[...(ADM.res||[]),...r.elements.filter(x=>!vu.has(x.id))]:r.elements;if(!loc)ADM.sel=new Set();RENDER()}).catch(x=>{if(!loc)toast(x.message)})}});
+// pendant la frappe : résultats par nom tout de suite, depuis la liste gardée (sans attendre SharePoint)
+document.addEventListener("input",e=>{if(!(e.target.matches&&e.target.matches("[data-admq]")))return;const v=e.target.value.trim();clearTimeout(ADM.qT);
+  ADM.qT=setTimeout(()=>{if(!admVue())return;if(v.length<2){if(ADM.res){ADM.q="";ADM.res=null;ADM.sel=new Set();RENDER()}return}const loc=admChercherLocal(v);if(!loc)return;ADM.q=v;ADM.res=loc;ADM.sel=new Set();RENDER()},180)});
 // sélecteurs de fichiers gardés hors de la page : un rafraîchissement pendant que la fenêtre de choix est ouverte ne perd pas la sélection
 function admChoisir(dossier){let i=document.getElementById(dossier?"adm-updir":"adm-up");
   if(!i){i=document.createElement("input");i.type="file";i.id=dossier?"adm-updir":"adm-up";i.hidden=true;if(dossier)i.webkitdirectory=true;else i.multiple=true;document.body.appendChild(i);
@@ -3207,7 +3249,7 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(popEl){clo
 addEventListener("resize",()=>{hideTip();planApres()});
 document.addEventListener("scroll",e=>{const sc=e.target;if(sc&&sc.matches&&sc.matches("#page .scroll.defile"))planDefile(sc)},true);
 addEventListener("hashchange",()=>{if(C&&gate.hidden)route(location.hash.slice(1))}); // lien collé ou favori #plan, #res…
-$("#out").onclick=async()=>{await C.auth.signOut().catch(()=>{});location.replace(location.pathname)};
+$("#out").onclick=async()=>{admIdxOublier(null);await C.auth.signOut().catch(()=>{});location.replace(location.pathname)};
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 start();
 </script>

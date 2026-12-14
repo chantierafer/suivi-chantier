@@ -260,7 +260,23 @@ export async function traiter(action: string, a: Any, ctx: Ctx): Promise<Any> {
       const r = await g(`/drives/${DRIVE()}/items/${d.id}/search(q='${encodeURIComponent(q)}')?$select=${CHAMPS}&$top=200`)
       const V: Any[] = (r.value || []).slice(0, 200), L: Any[] = []
       for (let i = 0; i < V.length; i += 10) L.push(...await Promise.all(V.slice(i, i + 10).map((x) => x.parentReference?.path ? x : avecChemin(x))))
-      return { zone: z.cle, elements: L.map((x: Any) => ({ ...item(x), chemin: relatif(x, z) })).filter((x: Any) => x.chemin) }
+      return { zone: z.cle, elements: L.filter((x: Any) => !/^~\$/.test(x.name)).map((x: Any) => ({ ...item(x), chemin: relatif(x, z) })).filter((x: Any) => x.chemin) }
+    }
+    case 'index': { // 14/12/2026 : toute la liste de l'espace (dossiers + fichiers, sans contenu) gardée par l'appli pour ouvrir et chercher sans attendre
+      await exiger(ctx, z, 1)
+      let d = await parChemin(z, '')
+      if (!d) d = await assurerDossier(z, '')
+      const out: Any[] = [], file: [string, string][] = [[d.id, '']]
+      while (file.length && out.length < 20000) {
+        const lot = file.splice(0, 10)
+        const res = await Promise.all(lot.map(async ([i, b]) => ({ b, L: await enfants(i) })))
+        for (const { b, L } of res) for (const x of L) {
+          if (/^~\$/.test(x.name)) continue
+          out.push({ ...item(x), dans: b, ...(x.folder ? { web: x.webUrl || '' } : {}) })
+          if (x.folder) file.push([x.id, b ? b + '/' + x.name : x.name])
+        }
+      }
+      return { zone: z.cle, web: d.webUrl || '', complet: file.length === 0, elements: out }
     }
     case 'inventaire': { // tout ce qu'il y a sous un dossier de l'espace (vérification)
       await exiger(ctx, z, 1)
