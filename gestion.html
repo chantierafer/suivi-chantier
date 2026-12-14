@@ -2965,11 +2965,14 @@ const ADM_OFFICE=/\.(docx?|docm|dotx|xlsx?|xlsm|xlsb|csv|pptx?|pptm|ppsx|odt|ods
 const admAppli=n=>/\.(xls|ods|csv)/i.test(n)?"Excel":/\.(ppt|pps|odp)/i.test(n)?"PowerPoint":"Word";
 const admProto=n=>({Excel:"ms-excel",PowerPoint:"ms-powerpoint",Word:"ms-word"})[admAppli(n)];
 function admModifUrl(r){const u=r.web||"";return /\/_layouts\/15\/Doc\.aspx/i.test(u)?(/[?&]action=/i.test(u)?u.replace(/([?&]action=)[^&]*/i,"$1edit"):u+"&action=edit"):(u||r.apercu||r.telecharger)}
-async function admOuvrir(x,enLigne=false){const w=enLigne&&ADM_OFFICE.test(x.nom)?window.open("","_blank"):null; // onglet ouvert avant l'attente, sinon bloqué
+async function admOuvrir(x,enLigne=false){const off=ADM_OFFICE.test(x.nom),w=(enLigne&&off)||!off?window.open("","_blank"):null; // onglet ouvert avant l'attente, sinon bloqué
   try{const r=await admFn("lien",{id:x.id});
     if(ADM_OFFICE.test(x.nom)&&r.bureau&&!enLigne){location.href=`${admProto(x.nom)}:ofe|u|${r.bureau}`;
       toast(`${admAppli(x.nom)} s'ouvre sur le PC (la première fois, Chrome demande « Ouvrir ${admAppli(x.nom)} ? » : coche « Toujours autoriser »). Tes modifications sont enregistrées directement ici.`);return}
     if(ADM_OFFICE.test(x.nom)){const u=admModifUrl(r);if(w)w.location=u;else window.open(u,"_blank");return}
+    // 14/12/2026 : PDF, images et autres fichiers s'affichent tout de suite dans un onglet (aperçu SharePoint), sans téléchargement ; « Télécharger » reste au clic droit
+    if(r.apercu&&w){w.location=r.apercu;return}
+    if(w)w.close();
     if(!r.telecharger)throw new Error("Pas de lien pour ce fichier.");location.href=r.telecharger;
     toast(`« ${x.nom} » s'ouvre avec le logiciel du PC (en bas ou en haut à droite de Chrome si ça ne s'ouvre pas tout seul).`)}
   catch(e){if(w)w.close();toast(e.message)}}
