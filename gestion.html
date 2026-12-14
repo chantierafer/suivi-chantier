@@ -508,6 +508,11 @@ tr.clk.sel td{background:var(--turq-soft)}
 .dvlib button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line-soft);border-radius:6px;background:var(--surface);font-size:12.5px}
 .dvlib button:hover{background:var(--turq-soft)}.dvlib small{display:block;color:var(--muted);font-size:11px}
 .dvbig{position:fixed;inset:0;z-index:33;background:var(--bg);display:flex;flex-direction:column}
+.admv .admv-b{flex:1;display:flex;flex-direction:column;min-height:0;background:#525659}
+.admv .admv-b iframe{flex:1;width:100%;border:0;background:#fff}
+.admv .admv-b img{max-width:100%;max-height:100%;margin:auto;object-fit:contain}
+.admv .admv-b>.note{margin:auto;color:#fff}.admv .admv-b>.admv-n{margin:0;padding:6px 14px;background:var(--surface);color:var(--muted)}
+.admv-t{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dvbighd{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
 .dvbigbody{flex:1;overflow-y:auto;padding:14px;max-width:860px;width:100%;margin:0 auto}
 .dvissues{margin:0;padding-left:18px;display:grid;gap:4px}.dvissues li.bad{color:var(--bad);font-weight:600}
@@ -2890,11 +2895,31 @@ async function admAct(a){const S=admSel(),un=S.length===1?S[0]:null;
     if(a==="coller"&&ADM.clip)return admColler(ADM.chemin);
     if(a==="supprimer"&&S.length){const p=openModal(`<h3>Supprimer ${S.length>1?plural(S.length,"élément","éléments"):"« "+esc(S[0].nom)+" »"} ?</h3><p class="note">${S.some(x=>x.dossier)?"Un dossier part avec tout son contenu. ":""}Ça part dans la corbeille du site SharePoint : récupérable environ 3 mois.</p><div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm dang" data-ok>Supprimer</button></div>`);
       p.querySelector("[data-ok]").onclick=async()=>{closeFloat();try{admRes(await admFn("supprimer",{ids:S.map(x=>x.id)}),"mis à la corbeille");if(ADM.res){ADM.res=null;ADM.q=""}ADM.clip=null;await admCharger(ADM.chemin);admArbre(ADM.chemin)}catch(e){toast(e.message)}};return}
-    if((a==="ouvrir"||a==="telecharger")&&un&&!un.dossier){const w=window.open("","_blank");const r=await admFn("lien",{id:un.id});const u=a==="ouvrir"?(r.apercu||r.web||r.telecharger):r.telecharger;if(w)w.location=u;else location.href=u;return}
+    if(a==="ouvrir"&&un&&!un.dossier)return admOuvrir(un);
+    if(a==="telecharger"&&un&&!un.dossier){const w=window.open("","_blank");const r=await admFn("lien",{id:un.id});const u=r.telecharger;if(w)w.location=u;else location.href=u;return}
     if(a==="echeance"&&un&&ADM.zone!=="paie"){const m=admMeta(un.id);const p=openModal(`<h3>Échéance de « ${esc(un.nom)} »</h3><p class="note">Assurance, titre de séjour, contrat… Une alerte apparaît en haut 30 jours avant.</p><label>Date<input type="date" id="ae-d" value="${esc(m.ech||"")}"></label><div class="acts"><button class="btn sm" data-x>Annuler</button>${m.ech?`<button class="btn sm dang" data-del>Retirer</button>`:""}<button class="btn sm pri" data-ok>Enregistrer</button></div>`);
       const save=v=>{closeFloat();gput("admmeta",un.id,{...admMeta(un.id),nom:un.nom,chemin:(un.chemin||(ADM.chemin?ADM.chemin+"/":"")+un.nom),ech:v||null})};
       p.querySelector("[data-ok]").onclick=()=>save(p.querySelector("#ae-d").value);const d=p.querySelector("[data-del]");if(d)d.onclick=()=>save(null);return}
   }catch(e){toast(e.message)}}
+// ---- ouvrir un fichier comme sur le PC : Word / Excel / PowerPoint dans Office en ligne (modifiable, enregistré tout seul), le reste dans l'appli ----
+const ADM_OFFICE=/\.(docx?|docm|dotx|xlsx?|xlsm|xlsb|pptx?|pptm|ppsx|odt|ods|odp|rtf)$/i,ADM_VOIR=/\.(pdf|png|jpe?g|gif|webp|bmp|tiff?|heic|txt|csv|eml|msg|mp4|mov|svg)$/i;
+const admAppli=n=>/\.(xls|ods)/i.test(n)?"Excel":/\.(ppt|pps|odp)/i.test(n)?"PowerPoint":"Word";
+function admModifUrl(r){const u=r.web||"";return /\/_layouts\/15\/Doc\.aspx/i.test(u)?(/[?&]action=/i.test(u)?u.replace(/([?&]action=)[^&]*/i,"$1edit"):u+"&action=edit"):(u||r.apercu||r.telecharger)}
+async function admOuvrir(x){
+  if(ADM_OFFICE.test(x.nom)){const w=window.open("","_blank");
+    try{const r=await admFn("lien",{id:x.id}),u=admModifUrl(r);if(!u)throw new Error("Pas de lien pour ce fichier.");if(w)w.location=u;else location.href=u;
+      toast(`${admAppli(x.nom)} en ligne s'ouvre dans un nouvel onglet : tu modifies directement, c'est enregistré tout seul. Ferme l'onglet quand tu as fini.`)}
+    catch(e){if(w)w.close();toast(e.message)}return}
+  if(!ADM_VOIR.test(x.nom))return admAct("telecharger");
+  const w=document.createElement("div");w.className="dvbig admv";w.innerHTML=`<div class="dvbighd"><b class="admv-t">${admIco(x)}${esc(x.nom)}</b><span><button class="btn sm" data-admvt>Télécharger</button> <button class="btn sm pri" data-admvx>Fermer</button></span></div><div class="admv-b"><p class="note">Ouverture…</p></div>`;
+  document.body.appendChild(w);const fermer=()=>{w.remove();document.removeEventListener("keydown",surEchap,true)},surEchap=e=>{if(e.key==="Escape"&&w.isConnected){e.stopImmediatePropagation();e.preventDefault();fermer()}};
+  w.querySelector("[data-admvx]").onclick=fermer;document.addEventListener("keydown",surEchap,true);
+  let r;w.querySelector("[data-admvt]").onclick=()=>{if(r&&r.telecharger)location.href=r.telecharger};
+  try{r=await admFn("lien",{id:x.id});const b=w.querySelector(".admv-b");if(!w.isConnected)return;
+    if(r.apercu)b.innerHTML=`<iframe src="${esc(r.apercu)}" title="${esc(x.nom)}" allow="fullscreen"></iframe>${/\.pdf$/i.test(x.nom)?`<p class="note admv-n">Un PDF se lit et s'imprime ici, mais ne se modifie pas : pour changer le texte, ouvre le fichier Word ou Excel d'origine.</p>`:""}`;
+    else if(r.telecharger&&/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(x.nom))b.innerHTML=`<img src="${esc(r.telecharger)}" alt="${esc(x.nom)}">`;
+    else b.innerHTML=`<p class="note">Ce fichier ne s'affiche pas dans l'appli. Clique « Télécharger » pour l'ouvrir sur l'ordinateur.</p>`}
+  catch(e){w.querySelector(".admv-b").innerHTML=`<p class="note">${esc(e.message)}</p>`}}
 function admNom(titre,val,fn){const p=openModal(`<h3>${esc(titre)}</h3><label>Nom<input id="an-n" value="${esc(val)}" maxlength="120"></label><div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" data-ok>OK</button></div>`);
   const i=p.querySelector("#an-n");const e=i.value.lastIndexOf(".");i.setSelectionRange(0,e>0&&!/^Nouveau dossier/.test(val)?e:i.value.length);
   const ok=async()=>{const v=i.value.trim();if(!v){toast("Donne un nom.");return}closeFloat();try{await fn(v)}catch(x){toast(x.message)}};
@@ -2923,7 +2948,7 @@ async function admLireDepot(dt){const out=[],entries=[...dt.items||[]].map(x=>x.
   for(const e of entries)await marche(e,"");return out}
 // menu clic droit
 function admMenu(x,y){const S=admSel(),mod=admPeutModif(),un=S.length===1?S[0]:null;
-  const L=[un&&un.dossier?["ouvrirdos","Ouvrir"]:null,un&&!un.dossier?["ouvrir","Ouvrir (aperçu)"]:null,un&&!un.dossier?["telecharger","Télécharger"]:null,
+  const L=[un&&un.dossier?["ouvrirdos","Ouvrir"]:null,un&&!un.dossier?["ouvrir","Ouvrir"]:null,un&&!un.dossier?["telecharger","Télécharger"]:null,
     mod&&S.length&&!ADM.res?["couper","Couper"]:null,S.length?["copier","Copier"]:null,mod&&ADM.clip&&!ADM.res?["coller","Coller"+(un&&un.dossier?" dans ce dossier":"")]:null,
     mod&&un?["renommer","Renommer"]:null,mod&&un&&!un.dossier&&ADM.zone!=="paie"?["echeance","Échéance…"]:null,mod&&!S.length&&!ADM.res?["nouveau","Nouveau dossier"]:null,mod&&S.length?["supprimer","Supprimer"]:null].filter(Boolean);
   if(!L.length)return;const p=openPop(null,`<div class="adm-menu">${L.map(([k,t])=>`<button data-admm="${k}"${k==="supprimer"?' class="dang"':""}>${t}</button>`).join("")}${mod&&ADM.zone!=="paie"&&S.length&&S.every(z=>z.dossier)?`<div class="adm-pal">${ADM_COLS.map((c,i)=>`<button style="--fc:${c}" data-admcol="${i}" aria-label="Couleur ${i+1}"></button>`).join("")}</div>`:""}</div>`);
