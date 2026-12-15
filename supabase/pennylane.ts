@@ -37,53 +37,75 @@ function cle(...noms: string[]) {
 }
 
 // ---------- calcul des montants (même règle que totDoc de gestion.html) ----------
-type Ligne = { kind?: string; designation?: string; detail?: string; qty?: unknown; pu?: unknown; tx?: unknown; unite?: string; rt?: boolean }
-type Doc = { kind?: string; genre?: string; numero?: string; date?: string; echeance?: string; parent?: string; cli?: string; contexte?: string; objet?: string; pdf?: string
+// 15/12/2026 : modèle des documents de la fenêtre « Devis et factures » refaite façon Tolteck (v = 2) : plusieurs remises,
+// factures déjà émises déduites (facture finale), lignes « note » et « saut de page », lignes d'acompte ou d'avoir par taux.
+// Les taux de TVA de l'appli sont des fractions (0,2 pour 20 %) : la première version les lisait comme des pourcentages
+// et refusait donc toute facture avec TVA (« taux non pris en charge »).
+type Ligne = { kind?: string; designation?: string; detail?: string; qty?: unknown; pu?: unknown; tx?: unknown; unit?: string; unite?: string; rt?: boolean; bb?: boolean }
+type Doc = { v?: number; kind?: string; genre?: string; numero?: string; date?: string; echeance?: string; parent?: string; cli?: string; contexte?: string; objet?: string; pdf?: string
   client?: { type?: string; nom?: string; adresse1?: string; adresse2?: string; cp?: string; ville?: string; pays?: string; siren?: string; siret?: string; tva?: string; email?: string; tel?: string }
-  lines?: Ligne[]; remise?: { mode?: string; v?: unknown } }
+  lines?: Ligne[]; remise?: { mode?: string; v?: unknown }; remises?: { mode?: string; v?: unknown }[]; deductions?: { byTax?: [unknown, unknown][] }[] }
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? n : 0 }
 const cts = (v: unknown) => Math.round(num(v) * 100)
-const kr = (r: number) => Math.round(r * 1000)
 const eur = (c: number) => (c / 100).toFixed(2)
-const htLigne = (l: Ligne) => l.rt ? Math.round(num(l.qty) * num(l.pu) * 100) : Math.round(num(l.qty) * cts(l.pu))
+const estArticle = (l: Ligne) => !!l && (!l.kind || l.kind === 'article') // ni titre de catégorie, ni note, ni saut de page
+// taux de TVA en millièmes : 0,2 → 200. Un taux écrit en pourcentage (20) est lu comme 20 %.
+const kr = (tx: unknown) => { const n = num(tx); return Math.round((n > 1 ? n / 100 : n) * 1000) }
+// total d'une ligne en centimes, comme lineCts de gestion.html : v2 (et lignes reprises de Tolteck) = arrondi sur quantité × prix ;
+// avant = prix arrondi au centime puis × quantité
+const htLigne = (l: Ligne, v2: boolean) => { const q = num(l.qty), p = num(l.pu); return v2 || l.rt ? Math.round(q * p * 100) : Math.round(q * cts(l.pu)) }
 
-// taux de TVA de l'appli (20, 10, 5,5, 0…) → code Pennylane ; 0 % = autoliquidation (sous-traitance BTP) ou exonération
-export function codeTva(tx: number, _autoliq = false) {
-  const c: Record<number, string> = { 20000: 'FR_200', 10000: 'FR_100', 5500: 'FR_55', 8500: 'FR_85', 2100: 'FR_21', 0: 'exempt' }
-  const k = kr(tx)
+// taux de TVA (en millièmes) → code Pennylane ; 0 % = autoliquidation (sous-traitance BTP) ou exonération
+export function codeTva(k: number, _autoliq = false) {
+  const c: Record<number, string> = { 200: 'FR_200', 100: 'FR_100', 55: 'FR_55', 85: 'FR_85', 21: 'FR_21', 0: 'exempt' }
   if (k === 0) return 'exempt' // autoliquidation : la mention « Autoliquidation de TVA » est sur le PDF ; code VATEX à confirmer en bac à sable
-  if (!(k in c)) throw new Error(`taux de TVA ${tx} % non pris en charge`)
+  if (!(k in c)) throw new Error(`taux de TVA ${String(k / 10).replace('.', ',')} % non pris en charge`)
   return c[k]
 }
 
-// lignes Pennylane : une par prestation ; s'il y a une remise globale, une ligne par taux (la remise est déjà déduite).
-// La TVA est calculée par taux comme sur le PDF, puis répartie sur les lignes pour que les totaux tombent juste.
+// lignes Pennylane : une par prestation ; s'il y a des remises ou des factures déjà émises déduites, une ligne par taux
+// (le montant restant). La TVA est calculée par taux comme sur le PDF, puis répartie sur les lignes pour que les totaux tombent juste.
 export function construireLignes(d: Doc) {
-  // les avoirs ont déjà des quantités négatives dans l'appli (dvAvoir) : les montants passent tels quels
-  const arts = (d.lines || []).filter((l) => l.kind !== 'titre')
+  const v2 = d.v === 2
+  // avoir : montants négatifs dans l'appli (quantité ou prix négatif), ils passent tels quels
+  const arts = (d.lines || []).filter(estArticle)
   const by = new Map<number, number>(); let ht = 0
-  for (const l of arts) { const t = htLigne(l), k = kr(num(l.tx)); by.set(k, (by.get(k) || 0) + t); ht += t }
-  const R = d.remise, rv = R ? num(R.v) : 0
-  const rem = rv > 0 && ht > 0 ? Math.min(ht, R!.mode === 'eur' ? Math.round(rv * 100) : Math.round(ht * rv / 100)) : 0
-  const keys = [...by.keys()].sort((a, b) => a - b); let left = rem
-  const taux = keys.map((k, i) => { const b0 = by.get(k)!, rr = i === keys.length - 1 ? left : Math.round(rem * b0 / ht); left -= rr; return { k, base: b0 - rr, tva: Math.round((b0 - rr) * k / 100000) } })
+  for (const l of arts) { const t = htLigne(l, v2), k = kr(l.tx); by.set(k, (by.get(k) || 0) + t); ht += t }
+  // remises : chacune calculée sur le sous-total HT, répartie entre les taux au prorata (le dernier taux prend le reste)
+  const remises = Array.isArray(d.remises) ? d.remises : d.remise && num(d.remise.v) > 0 ? [d.remise] : []
+  const moins = new Map<number, number>(); let rem = 0, keys = [...by.keys()].sort((a, b) => a - b)
+  for (const R of remises) {
+    const v = num(R?.v); if (!(v > 0) || !(ht > 0)) continue
+    const m = Math.min(ht - rem, R.mode === 'eur' ? Math.round(v * 100) : Math.round(ht * v / 100)); if (!(m > 0)) continue
+    let left = m
+    keys.forEach((k, i) => { const rr = i === keys.length - 1 ? left : Math.round(m * by.get(k)! / ht); left -= rr; moins.set(k, (moins.get(k) || 0) + rr) })
+    rem += m
+  }
+  // factures déjà émises (acomptes, factures intermédiaires) : déduites du HT taux par taux
+  let ded = 0
+  for (const D of d.deductions || []) for (const [r, c] of D?.byTax || []) { const k = kr(r), m = Math.round(num(c)); if (!by.has(k)) by.set(k, 0); moins.set(k, (moins.get(k) || 0) + m); ded += m }
+  keys = [...by.keys()].sort((a, b) => a - b)
+  const taux = keys.map((k) => { const base = by.get(k)! - (moins.get(k) || 0); return { k, base, tva: Math.round(base * k / 1000) } })
   const autoliq = d.contexte === 'st'
   type L = { label: string; quantity: number; unit: string; raw_currency_unit_price: string; ht: number; tva: number; vat_rate: string }
   const out: L[] = []
-  if (rem > 0) {
-    for (const t of taux) out.push({ label: `${d.objet || 'Travaux'} (TVA ${String(t.k / 1000).replace('.', ',')} %, remise déduite)`.slice(0, 250), quantity: 1, unit: 'forfait', raw_currency_unit_price: eur(t.base), ht: t.base, tva: t.tva, vat_rate: codeTva(t.k / 1000, autoliq) })
+  if (rem > 0 || ded !== 0) {
+    const quoi = rem > 0 && ded !== 0 ? 'remise et factures déjà émises déduites' : rem > 0 ? 'remise déduite' : 'factures déjà émises déduites'
+    const utiles = taux.filter((t) => t.base !== 0 || t.tva !== 0)
+    for (const t of utiles.length ? utiles : taux.slice(0, 1)) out.push({ label: `${d.objet || 'Travaux'} (TVA ${String(t.k / 10).replace('.', ',')} %, ${quoi})`.slice(0, 250), quantity: 1, unit: 'forfait', raw_currency_unit_price: eur(t.base), ht: t.base, tva: t.tva, vat_rate: codeTva(t.k, autoliq) })
   } else {
     for (const t of taux) {
-      const ls = arts.filter((l) => kr(num(l.tx)) === t.k); let reste = t.tva
+      const ls = arts.filter((l) => kr(l.tx) === t.k); let reste = t.tva
       ls.forEach((l, i) => {
-        const h = htLigne(l), v = i === ls.length - 1 ? reste : Math.round(h * t.k / 100000); reste -= v
+        const h = htLigne(l, v2), v = i === ls.length - 1 ? reste : Math.round(h * t.k / 1000); reste -= v
         const label = [l.designation, l.detail].map((s) => String(s || '').trim()).filter(Boolean).join(' · ').replace(/\s+/g, ' ') || 'Prestation'
-        const q = num(l.qty) || 1
-        out.push({ label: label.slice(0, 250), quantity: q, unit: String(l.unite || 'u').slice(0, 20) || 'u', raw_currency_unit_price: (h / 100 / q).toFixed(6).replace(/\.?0+$/, ''), ht: h, tva: v, vat_rate: codeTva(t.k / 1000, autoliq) })
+        // toujours un prix unitaire positif : le signe (avoir) est porté par la quantité
+        const q0 = Math.abs(num(l.qty)) || 1, q = h < 0 ? -q0 : q0
+        out.push({ label: label.slice(0, 250), quantity: q, unit: String(l.unit ?? l.unite ?? '').trim().slice(0, 20) || (l.bb ? 'forfait' : 'u'), raw_currency_unit_price: (h / 100 / q).toFixed(6).replace(/\.?0+$/, ''), ht: h, tva: v, vat_rate: codeTva(t.k, autoliq) })
       })
     }
   }
-  const tva = taux.reduce((s, x) => s + x.tva, 0), htNet = ht - rem
+  const tva = taux.reduce((s, x) => s + x.tva, 0), htNet = ht - rem - ded
   const lignes = out.map((l) => ({
     label: l.label, quantity: l.quantity, unit: l.unit, vat_rate: l.vat_rate,
     raw_currency_unit_price: l.raw_currency_unit_price,

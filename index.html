@@ -1191,6 +1191,8 @@ const Engine = (() => {
 
   // ---- calculs ----
   function computeTotals(dv, rateOf) {
+    // 15/12/2026 (modèle v2, façon Tolteck) : la gestion envoie ses totaux (dv.tot) et le total de chaque ligne (l._tot) : le PDF reprend ses chiffres au centime
+    if (dv.v === 2 && dv.tot) return { remise: 0, remises: [], deductions: [], primes: [], ...dv.tot, lines: dv.lines.map(l => l.kind === 'article' ? { tot: Number(l._tot) || 0, r: rateOf(l) } : null) };
     const byRate = new Map(); let ht = 0;
     const lines = [];
     for (const l of dv.lines) {
@@ -1213,6 +1215,96 @@ const Engine = (() => {
     return { htBrut: ht, remise: rem, ht: ht - rem, tva, ttc: ht - rem + tva, prime, net: ht - rem + tva - prime, rates, lines };
   }
 
+  // ---- texte riche (15/12/2026) : notes d'en-tête, de fin et de ligne. Gras, italique, souligné, barré, taille, couleur, surlignage, retrait, listes, filet ----
+  const cssColor = v => {
+    if (!v) return null; v = String(v).trim();
+    let m = v.match(/^#([0-9a-f]{3})$/i); if (m) return '#' + m[1].split('').map(c => c + c).join('').toUpperCase();
+    m = v.match(/^#([0-9a-f]{6})$/i); if (m) return '#' + m[1].toUpperCase();
+    m = v.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\/\s]+([\d.]+))?\s*\)$/i);
+    if (m) { if (m[4] !== undefined && Number(m[4]) === 0) return null; return '#' + [m[1], m[2], m[3]].map(n => Math.min(255, +n).toString(16).padStart(2, '0')).join('').toUpperCase(); }
+    return null;
+  };
+  const cssSize = (v, base) => {
+    const m = String(v || '').trim().match(/^([\d.]+)(px|pt|em|%)?$/i); if (!m) return null;
+    const n = parseFloat(m[1]); if (!(n > 0)) return null; const u = (m[2] || 'px').toLowerCase();
+    const z = u === 'pt' ? n : u === 'em' ? base * n : u === '%' ? base * n / 100 : n * 0.75;
+    return Math.max(6, Math.min(28, z));
+  };
+  function richParse(html, base) {
+    const doc = new DOMParser().parseFromString('<div>' + String(html || '') + '</div>', 'text/html');
+    const out = []; let cur = null;
+    const para = o => { cur = { runs: [], ind: 0, al: 'l', ...o }; out.push(cur); return cur; };
+    const BLOCK = /^(P|DIV|LI|BLOCKQUOTE|H[1-6]|UL|OL)$/;
+    const walk = (node, st, blk) => {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) {
+          let t = n.nodeValue.replace(/[ \r\n\t]+/g, ' ');
+          if (!cur || !cur.runs.length) t = t.replace(/^ /, '');
+          if (t) { if (!cur) para({ ind: blk.ind || 0, al: blk.al || 'l' }); cur.runs.push({ ...st, s: t }); }
+          continue;
+        }
+        if (n.nodeType !== 1) continue;
+        const tag = n.tagName; if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+        if (tag === 'BR') { if (!cur) para({ ind: blk.ind || 0, al: blk.al || 'l' }); cur = null; continue; }
+        if (tag === 'HR') { out.push({ hr: true, runs: [], ind: blk.ind || 0 }); cur = null; continue; }
+        const s2 = { ...st }, cs = n.style || {};
+        if (tag === 'B' || tag === 'STRONG' || /^H[1-6]$/.test(tag)) s2.b = true;
+        if (tag === 'I' || tag === 'EM') s2.i = true;
+        if (tag === 'U') s2.u = true;
+        if (tag === 'S' || tag === 'STRIKE' || tag === 'DEL') s2.st = true;
+        if (cs.fontWeight) s2.b = /bold|[6-9]00/.test(cs.fontWeight);
+        if (cs.fontStyle) s2.i = /italic|oblique/.test(cs.fontStyle);
+        const td = cs.textDecorationLine || cs.textDecoration || ''; if (/underline/.test(td)) s2.u = true; if (/line-through/.test(td)) s2.st = true;
+        const z = cssSize(cs.fontSize, st.z); if (z) s2.z = z;
+        const c = cssColor(cs.color); if (c) s2.c = c;
+        const bg = cssColor(cs.backgroundColor); if (bg) s2.bg = bg;
+        if (!BLOCK.test(tag)) { walk(n, s2, blk); continue; }
+        const b2 = { ...blk }, ml = parseFloat(cs.marginLeft || cs.paddingLeft || '');
+        if (ml > 0) b2.ind = (blk.ind || 0) + ml * 0.75;
+        if (tag === 'BLOCKQUOTE') b2.ind = (blk.ind || 0) + 18;
+        if (cs.textAlign) b2.al = ({ center: 'c', right: 'r' })[cs.textAlign] || 'l';
+        if (tag === 'UL' || tag === 'OL') { b2.ind = (blk.ind || 0) + 14; b2.list = tag === 'OL' ? { n: 0 } : { bul: true }; cur = null; walk(n, s2, b2); cur = null; continue; }
+        if (tag === 'LI') { const Lz = blk.list || { bul: true }; para({ ind: b2.ind || 0, al: b2.al || 'l', mark: Lz.bul ? '•' : (++Lz.n) + '.' }); walk(n, s2, { ...b2, list: null }); cur = null; continue; }
+        if (cur && cur.runs.length) cur = null;
+        const before = out.length, had = !!cur; walk(n, s2, b2);
+        if (out.length === before && !had) para({ ind: b2.ind || 0, al: b2.al || 'l' }); // bloc vide = ligne vide
+        cur = null;
+      }
+    };
+    walk(doc.body.firstChild, { z: base }, {});
+    return out;
+  }
+  // → lignes prêtes à dessiner : {toks:[{s,f,z,c,bg,u,st,w}], w, z, h, ind, al, mark} ou {hr:true}
+  function richLayout(html, maxW, base = 9.7) {
+    const out = [];
+    for (const p of richParse(html, base)) {
+      if (p.hr) { out.push({ hr: true, h: 9, ind: p.ind || 0, toks: [], z: base }); continue; }
+      const ind = Math.min(p.ind || 0, maxW * 0.6), W0 = maxW - ind, toks = [], first = out.length;
+      for (const r of p.runs) {
+        const f = r.b ? 'B' : r.i ? 'I' : 'R', z = r.z || base;
+        clean(r.s).split(/( +)/).forEach(w => { if (w !== '') toks.push({ s: w, sp: w[0] === ' ', f, z, c: r.c || null, bg: r.bg || null, u: !!r.u, st: !!r.st, w: tw(w, f, z) }); });
+      }
+      let line = [], lw = 0;
+      const flush = () => {
+        while (line.length && line[line.length - 1].sp) lw -= line.pop().w;
+        const zm = line.length ? Math.max(...line.map(t => t.z)) : base;
+        out.push({ toks: line, w: lw, z: zm, h: zm * 1.26, ind, al: p.al || 'l', mark: out.length === first ? p.mark || null : null }); line = []; lw = 0;
+      };
+      for (let t of toks) {
+        if (t.sp && (!line.length || line[line.length - 1].sp)) continue;
+        if (!t.sp && line.length && lw + t.w > W0) flush();
+        while (!t.sp && t.w > W0) { // mot plus large que la ligne : coupé par caractères
+          let k = t.s.length; while (k > 1 && tw(t.s.slice(0, k), t.f, t.z) > W0) k--;
+          const h = { ...t, s: t.s.slice(0, k) }; h.w = tw(h.s, h.f, h.z); line.push(h); lw += h.w; flush();
+          t = { ...t, s: t.s.slice(k) }; t.w = tw(t.s, t.f, t.z);
+        }
+        line.push(t); lw += t.w;
+      }
+      flush();
+    }
+    return out;
+  }
+
   // ---- mise en page ----
   function layoutDevis(dv, cfg) {
     // cfg : {company, rateOf, mentions:{...}, showSignature, showBadges}
@@ -1223,6 +1315,26 @@ const Engine = (() => {
     const R = (x, y, w, h, fill, r = 0) => P.push({ t: 'rect', x, y, w, h, fill, r });
     const L = (x1, y1, x2, y2, c, w = 0.75) => P.push({ t: 'line', x1, y1, x2, y2, c, w });
     const I = (k, x, y, w, h) => P.push({ t: 'img', k, x, y, w, h });
+    const V2 = dv.v === 2; // modèle façon Tolteck : catégories numérotées, ouvrages, notes, sauts de page, remises, déductions, primes
+    // une ligne de texte riche ; y = haut de la ligne
+    const drawRich = (ln, x, y, maxW) => {
+      if (ln.hr) { L(x + ln.ind, y + 4.5, x + maxW, y + 4.5, C.rule, 0.75); return; }
+      const b = y + ln.z * 0.95;
+      let cx = x + ln.ind + (ln.al === 'c' ? (maxW - ln.ind - ln.w) / 2 : ln.al === 'r' ? maxW - ln.ind - ln.w : 0);
+      if (ln.mark) T(x + ln.ind - 11, b, ln.mark, 'R', 9.7);
+      const same = (a, t) => a.f === t.f && a.z === t.z && a.c === t.c && a.bg === t.bg && a.u === t.u && a.st === t.st;
+      for (let i = 0; i < ln.toks.length;) {
+        const t0 = ln.toks[i]; let str = t0.s, w = t0.w, j = i + 1;
+        while (j < ln.toks.length && same(ln.toks[j], t0)) { str += ln.toks[j].s; w += ln.toks[j].w; j++; }
+        if (t0.bg) R(cx, b - t0.z * 0.86, w, t0.z * 1.18, t0.bg);
+        // une espace en tête de texte n'est pas dessinée par l'aperçu (SVG), le texte se collait au mot d'avant (« italiqueet ») : on avance de sa largeur
+        const lead = str.length - str.replace(/^ +/, '').length;
+        if (str.trim() !== '') T(cx + (lead ? tw(str.slice(0, lead), t0.f, t0.z) : 0), b, str.slice(lead), t0.f, t0.z, t0.c || C.txt);
+        if (t0.u) L(cx, b + 1.3, cx + w, b + 1.3, t0.c || C.txt, 0.55);
+        if (t0.st) L(cx, b - t0.z * 0.3, cx + w, b - t0.z * 0.3, t0.c || C.txt, 0.55);
+        cx += w; i = j;
+      }
+    };
 
     newPage();
     const co = cfg.company;
@@ -1282,7 +1394,7 @@ const Engine = (() => {
       const pd = pe.du && pe.au ? 'Travaux réalisés du ' + dateFR(pe.du) + ' au ' + dateFR(pe.au) : (pe.du || pe.au) ? 'Travaux réalisés le ' + dateFR(pe.du || pe.au) : '';
       if (pd) { T(335.9, ry, pd, 'R', 9.7); ry += 12.5; }
       const CAT_OP = { services: 'prestation de services', biens: 'livraison de biens', mixte: 'livraison de biens et prestation de services' };
-      if (dv.categorie && CAT_OP[dv.categorie]) T(335.9, ry, "Catégorie d'opération : " + CAT_OP[dv.categorie], 'R', 9.7);
+      if (dv.categorie && CAT_OP[dv.categorie]) wrap("Catégorie d'opération : " + CAT_OP[dv.categorie], 'R', 9.7, 231).forEach((s, i) => T(335.9, ry + i * 12.5, s, 'R', 9.7)); // 15/12/2026 : la catégorie « mixte » dépassait de la page
     }
     T(335.9, devisBase - 5.4, 'En date du', 'R', 9.7);
     T(335.9 + tw('En date du', 'R', 9.7) + 10, devisBase - 5.4, dateFR(dv.date), 'R', 9.7);
@@ -1308,6 +1420,14 @@ const Engine = (() => {
       lastTop += 8;
     }
     let tableTop = lastTop + 30.7;
+    if (V2 && dv.tete && !dv.sansPrix) {
+      const RLt = richLayout(dv.tete, 538, 9.7);
+      if (RLt.some(ln => ln.hr || ln.toks.length)) {
+        let top = lastTop + 16;
+        RLt.forEach(ln => { if (top + ln.h > FOOT_LIMIT) { newPage(); top = CONT_TOP; } drawRich(ln, 28.4, top, 538); top += ln.h; });
+        tableTop = top + 14;
+      }
+    }
 
     // --- lignes du tableau ---
     const rows = [];
@@ -1316,7 +1436,30 @@ const Engine = (() => {
     const subtot = !!dv.options?.sousTotaux && !SP;
     let sectAcc = null, sectName = '';
     const flushSect = () => { if (subtot && sectAcc !== null) rows.push({ k: 'sub', label: 'Sous-total' + (sectName ? ' ' + sectName : ''), v: sectAcc, h: 19 }); };
-    dv.lines.forEach((l, idx) => {
+    if (V2) dv.lines.forEach((l, idx) => {
+      if (l.kind === 'saut') { rows.push({ k: 'saut', h: 0 }); return; }
+      if (l.kind === 'titre') {
+        const z = (l._niv || 1) <= 1 ? 10.2 : 9.7, tl = wrap(l.designation || '', 'B', z, DES_W);
+        rows.push({ k: 'cat', n: String(l._n || ''), tl, z, tot: dv.sansPrix || l._ct == null ? '' : money(l._ct), h: 12.5 + (tl.length - 1) * 12.4 + 6.5 + (rows.length ? 4 : 0), gap: rows.length ? 4 : 0 });
+        return;
+      }
+      if (l.kind === 'note') {
+        const RLn = richLayout(l.html || esc(String(l.designation || '')).replace(/\n/g, '<br>'), DES_W, 9.7);
+        RLn.forEach((ln, i) => rows.push({ k: 'rl', ln, top: i === 0 ? 3.5 : 0, h: ln.h + (i === 0 ? 3.5 : 0) + (i === RLn.length - 1 ? 5 : 0) }));
+        return;
+      }
+      if (l.kind !== 'article') return;
+      const des = wrap(l.designation || '', 'R', 9.7, DES_W), det = [];
+      if (showDet) {
+        if (l.desc && String(l.desc).trim()) wrap(String(l.desc).trim(), 'I', 8.4, DES_W).forEach(x => det.push({ s: x, f: 'I' }));
+        (Array.isArray(l._comp) ? l._comp : []).forEach(c => wrap(String(c), 'R', 8.4, DES_W).forEach(x => det.push({ s: x, f: 'R' })));
+        if (l.detail && String(l.detail).trim()) wrap(String(l.detail).trim(), 'R', 8.4, DES_W).forEach(x => det.push({ s: x, f: 'R' }));
+      }
+      const tot = totals.lines[idx].tot, u = unitLabel(l.unit);
+      rows.push({ k: 'art', n: String(l._n || ''), des, det, q: l.bb ? '' : (num(l.qty) + (u ? ' ' + u : '')).trim(), pu: l.bb ? '' : money(Math.round((Number(l.pu) || 0) * 100)),
+                  tva: l.bb ? '' : rate(totals.lines[idx].r), tot: l.bb ? '' : money(tot), h: 12.5 + (des.length - 1) * 12.2 + det.length * 11.9 + 6.5 });
+    });
+    else dv.lines.forEach((l, idx) => {
       if (l.kind === 'titre') {
         flushSect(); sectAcc = 0; sectName = (l.designation || '').trim();
         const tl = wrap(l.designation || '', 'B', 9.7, DES_W);
@@ -1357,17 +1500,22 @@ const Engine = (() => {
     let ry = bodyTop + 5.9;
     const Q = 6.2;
     if (!rows.length) ry += 19;
-    for (const row of rows) {
-      if (ry + row.h + Q > FOOT_LIMIT && ry > bodyTop + 6) {
+    const fitZ = (str, mw, f = 'R', z0 = 9.7) => { const w = tw(clean(str), f, z0); return w > mw ? Math.max(6, z0 * mw / w) : z0; };
+    for (let ri = 0; ri < rows.length; ri++) {
+      const row = rows[ri];
+      if (row.k === 'saut') { if (ry > bodyTop + 6) { closeBody(bodyTop, ry + Q); newPage(); bodyTop = drawHead(CONT_TOP); ry = bodyTop + 5.9; } continue; }
+      // une catégorie ne reste pas seule en bas de page : elle part avec la ligne qui la suit
+      const need = row.k === 'cat' && rows[ri + 1] && rows[ri + 1].k !== 'saut' ? row.h + rows[ri + 1].h : row.h;
+      if (ry + need + Q > FOOT_LIMIT && ry > bodyTop + 6) {
         closeBody(bodyTop, ry + Q);
         newPage(); bodyTop = drawHead(CONT_TOP); ry = bodyTop + 5.9;
       }
       if (row.k === 'art') {
         const b = ry + 12.5;
-        T(35.1, b, String(row.n), 'R', 9.7);
+        if (V2) T(30.6, b, String(row.n), 'R', fitZ(String(row.n), 19.5)); else T(35.1, b, String(row.n), 'R', 9.7);
         row.des.forEach((s, i) => T(58.4, b + i * 12.2, s, 'R', 9.7));
         const db = b + (row.des.length - 1) * 12.2;
-        row.det.forEach((s, i) => T(58.4, db + 11.9 * (i + 1), s, 'R', 8.4, C.sub));
+        row.det.forEach((s, i) => { const d = typeof s === 'string' ? { s, f: 'R' } : s; T(58.4, db + 11.9 * (i + 1), d.s, d.f, 8.4, C.sub); });
         const fit = (s, mw) => { const w = tw(clean(s), 'R', 9.7); return w > mw ? Math.max(6, 9.7 * mw / w) : 9.7; };
         if (SP) { T((COL.t + COL.r) / 2, b, row.q, 'R', fit(row.q, COL.r - COL.t - 6), C.txt, 'c'); ry += row.h; continue; }
         T((COL.d + COL.q) / 2, b, row.q, 'R', fit(row.q, COL.q - COL.d - 5), C.txt, 'c');
@@ -1381,6 +1529,13 @@ const Engine = (() => {
         const b = ry + 12.5;
         T(COL.t - 5.1, b, row.label, 'I', 9.7, C.txt, 'r');
         T(COL.r - 6.4, b, money(row.v), 'B', 9.7, C.txt, 'r');
+      } else if (row.k === 'cat') {
+        const b = ry + row.gap + 12.5;
+        T(30.6, b, row.n, 'B', fitZ(row.n, 19.5, 'B'), C.sect);
+        row.tl.forEach((s, i) => T(58.4, b + i * 12.4, s, 'B', row.z, C.sect));
+        if (row.tot) T(COL.r - 6.4, b, row.tot, 'B', fitZ(row.tot, COL.r - COL.t - 9, 'B'), C.sect, 'r');
+      } else if (row.k === 'rl') {
+        drawRich(row.ln, 58.4, ry + row.top, DES_W);
       }
       ry += row.h;
     }
@@ -1391,12 +1546,44 @@ const Engine = (() => {
       if (dv.noteSansPrix && String(dv.noteSansPrix).trim()) { let nb = tableBottom + 26.8; wrap(String(dv.noteSansPrix).trim(), 'R', 9.7, 538).forEach(s => { if (nb > FOOT_LIMIT) { newPage(); nb = CONT_TOP + 10; } T(28.4, nb, s, 'R', 9.7); nb += 14.1; }); }
     } else {
     // --- totaux + conditions de paiement ---
+    const TX = 298.0, TW = 270.0, TL = 304.1, TV = 561.9;
+    let tt, bandBottom;
+    if (V2) {
+      const wl = x => wrap(String(x || ''), 'R', 9.7, 168), hOf = r => 15.5 + (r.lab.length - 1) * 11.6, tr = [];
+      if (totals.sousTotal) tr.push({ lab: ['Sous-total HT'], v: totals.htBrut, f: 'B' });
+      (totals.remises || []).forEach(x => tr.push({ lab: wl(x.lib || 'Remise'), v: -x.m }));
+      (totals.deductions || []).forEach(x => tr.push({ lab: wl(x.lib || 'Déduction'), v: -x.m }));
+      tr.push({ lab: ['Total HT'], v: totals.ht, f: 'B' });
+      (totals.rates.length ? totals.rates : [{ r: 0, tva: 0 }]).forEach(rr => tr.push({ lab: ['TVA à ' + rate(rr.r)], v: rr.tva }));
+      const pr = (totals.primes || []).map(x => ({ lab: wl(x.lib || 'Prime'), v: -x.m }));
+      const totH2 = 5 + tr.reduce((a, r) => a + hOf(r), 0) + 21.5 + (pr.length ? pr.reduce((a, r) => a + hOf(r), 0) + 4 + 21.5 : 0);
+      tt = tableBottom + 32.0;
+      if (tt + totH2 > FOOT_LIMIT) { newPage(); tt = CONT_TOP; }
+      let ly2 = tt;
+      tr.forEach((r, i) => {
+        L(TX, ly2, TX + TW, ly2, C.rule, 0.75);
+        const b = ly2 + (i === 0 ? 13.4 : 10.9);
+        r.lab.forEach((x, k) => T(TL, b + k * 11.6, x, r.f || 'R', 9.7));
+        T(TV, b, money(r.v), r.f || 'R', 9.7, C.txt, 'r');
+        ly2 += hOf(r) + (i === 0 ? 5 : 0);
+      });
+      R(TX, ly2, TW, 21.5, C.hdr);
+      T(TL, ly2 + 13.9, 'Total TTC', 'B', 11.2, C.white);
+      T(TV - 0.1, ly2 + 13.9, money(totals.ttc), 'B', 11.2, C.white, 'r');
+      bandBottom = ly2 + 21.5;
+      if (pr.length) {
+        ly2 = bandBottom;
+        pr.forEach(r => { r.lab.forEach((x, k) => T(TL, ly2 + 12.9 + k * 11.6, x, 'R', 9.7)); T(TV, ly2 + 12.9, money(r.v), 'R', 9.7, C.txt, 'r'); ly2 += hOf(r); });
+        ly2 += 4;
+        R(TX, ly2, TW, 21.5, C.sect); T(TL, ly2 + 13.9, 'Reste à payer', 'B', 11.2, C.white); T(TV - 0.1, ly2 + 13.9, money(totals.net), 'B', 11.2, C.white, 'r');
+        bandBottom = ly2 + 21.5;
+      }
+    } else {
     const nR = Math.max(totals.rates.length, 1);
     const hasRem = totals.remise > 0, hasPrime = totals.prime > 0;
     const totH = 20.5 + (hasRem ? 31 : 0) + 15.5 * nR + 21.5 + (hasPrime ? 15.5 + 21.5 + 4 : 0);
-    let tt = tableBottom + 32.0;
+    tt = tableBottom + 32.0;
     if (tt + totH > FOOT_LIMIT) { newPage(); tt = CONT_TOP; }
-    const TX = 298.0, TW = 270.0, TL = 304.1, TV = 561.9;
     L(TX, tt, TX + TW, tt, C.rule, 0.75);
     T(TL, tt + 13.4, 'Total HT', 'B', 9.7);
     T(TV, tt + 13.4, money(hasRem ? totals.htBrut : totals.ht), 'B', 9.7, C.txt, 'r');
@@ -1417,15 +1604,18 @@ const Engine = (() => {
     R(TX, ly, TW, 21.5, C.hdr);
     T(TL, ly + 13.9, 'Total TTC', 'B', 11.2, C.white);
     T(TV - 0.1, ly + 13.9, money(totals.ttc), 'B', 11.2, C.white, 'r');
-    let bandBottom = ly + 21.5;
+    bandBottom = ly + 21.5;
     if (hasPrime) {
       ly = bandBottom;
       T(TL, ly + 12.9, lab1(((dv.prime.lib || 'Prime') + '').trim() + ' déduite'), 'R', 9.7); T(TV, ly + 12.9, money(-totals.prime), 'R', 9.7, C.txt, 'r'); ly += 19.5;
       R(TX, ly, TW, 21.5, C.sect); T(TL, ly + 13.9, 'Net à payer', 'B', 11.2, C.white); T(TV - 0.1, ly + 13.9, money(totals.net), 'B', 11.2, C.white, 'r');
       bandBottom = ly + 21.5;
     }
+    } // fin des totaux de l'ancien modèle
     let pb = tt + 10.9; let payLast = tt;
-    wrap(dv.paiement || '', 'R', 9.7, 250).forEach((s, i) => { T(28.4, pb, s, 'R', 9.7); payLast = pb; pb += 14.1; });
+    // v2 : « Facture acquittée. » à la place de la phrase de paiement ; échéances en phrases (« Acompte à la signature de 30 %, soit 1 118,43 €. »)
+    wrap(V2 && dv.acquittee ? 'Facture acquittée.' : (dv.paiement || ''), 'R', 9.7, 250).forEach((s, i) => { T(28.4, pb, s, 'R', 9.7); payLast = pb; pb += 14.1; });
+    if (V2 && Array.isArray(dv.echLines)) dv.echLines.forEach(e => wrap(String(e || ''), 'R', 9.7, 250).forEach(x => { T(28.4, pb, x, 'R', 9.7); payLast = pb; pb += 14.1; }));
     let cursor = Math.max(bandBottom, payLast + 6);
     // 05/11 : échéancier de paiement (montants calculés par la gestion : % du TTC, solde = net à payer moins les échéances)
     const ECH = Array.isArray(dv.echeancier) ? dv.echeancier.filter(e => e && (e.lib || e.pct || e.solde)) : [];
@@ -1451,13 +1641,21 @@ const Engine = (() => {
     if (!isDevis && Array.isArray(dv.mentionsExtra)) dv.mentionsExtra.forEach(m => { if (m && String(m).trim()) paras.push(String(m).trim()); });
     if (dv.note && dv.note.trim()) paras.push(dv.note.trim());
     let mb = cursor + 26.8; let lastBase = null;
+    const MF = V2 && dv.mentionsGras ? 'B' : 'R';
     paras.forEach((p, pi) => {
-      const ls = wrap(p, 'R', 9.7, 538);
+      const ls = wrap(p, MF, 9.7, 538);
       const h = (ls.length - 1) * 14.1;
       if (mb + h + 4 > FOOT_LIMIT) { newPage(); mb = CONT_TOP + 10; }
-      ls.forEach((s, i) => T(28.4, mb + i * 14.1, s, 'R', 9.7));
+      ls.forEach((s, i) => T(28.4, mb + i * 14.1, s, MF, 9.7));
       lastBase = mb + h; mb = lastBase + 18.6;
     });
+    if (V2 && dv.pied) {
+      const RLp = richLayout(dv.pied, 538, 9.7);
+      if (RLp.some(ln => ln.hr || ln.toks.length)) {
+        let top = mb - 9.2;
+        RLp.forEach(ln => { if (top + ln.h > FOOT_LIMIT) { newPage(); top = CONT_TOP; } drawRich(ln, 28.4, top, 538); lastBase = top + ln.z * 0.95; top += ln.h; });
+      }
+    }
 
     // --- signatures (bloc « Bon pour accord » du client + signature AFER) ---
     if (isDevis && dv.options?.signature !== false) {

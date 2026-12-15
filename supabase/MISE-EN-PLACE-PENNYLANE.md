@@ -1,5 +1,8 @@
 # Envoi des factures à Pennylane (10/12/2026)
 
+> 15/12/2026 : `supabase/pennylane.ts` corrigée (les taux de TVA de l'appli sont des fractions, 0,2 pour 20 % ; unités des lignes ;
+> nouveau modèle de document : plusieurs remises, factures déduites, primes). Si la fonction avait déjà été déployée, recoller ce fichier.
+
 Dans Devis et factures, chaque facture ou avoir émis a un cadre « Pennylane » avec le bouton « Envoyer à Pennylane ».
 La fonction Supabase `pennylane` dépose le PDF figé dans Pennylane. Pour un client société, Pennylane en fait une facture
 électronique (Factur-X) et la transmet par la plateforme. Une facture n'est jamais envoyée deux fois. Aucun SQL à passer.
@@ -16,7 +19,7 @@ La fonction Supabase `pennylane` dépose le PDF figé dans Pennylane. Pour un cl
 1. Edge Functions › Secrets › ajouter `PENNYLANE_TOKEN` = le jeton copié.
 2. Edge Functions › Deploy a new function › Via Editor, nom **`pennylane`**, coller le contenu de
    `supabase/pennylane.ts` (dépôt), déployer.
-3. Dans l'appli : Devis et factures › Numérotation et mentions › « Tester la connexion » doit afficher « Connecté : … ».
+3. Dans l'appli : Devis et factures › Paramètres › « Tester la connexion » doit afficher « Connecté : … ».
 
 ## 3. Première facture
 Envoyer une seule facture, puis vérifier dans Pennylane que les montants HT, TVA et TTC sont exacts, et que la
