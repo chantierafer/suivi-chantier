@@ -506,7 +506,7 @@ button.pill.tkst{font-family:var(--body);cursor:pointer;border:1px solid transpa
 button.kpi.kbtn{font:inherit;color:inherit;text-align:left;cursor:pointer;appearance:none}button.kpi.kbtn:hover{border-color:var(--turq)}
 .tkfil{display:grid;gap:8px}.tkfil .row2{align-items:center}
 .tkper{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}.tkper input{font:13px var(--body);color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
-.tkban{background:var(--turq-soft);border:1px solid var(--turq);border-radius:8px;padding:8px 12px;font-size:13px}
+.tkban{background:var(--turq-soft);border:1px solid var(--turq);border-radius:8px;padding:8px 12px;font-size:13px}.tkban.essai{background:var(--warn-bg);border-color:var(--warn);margin:0 0 10px}
 .tklist{display:grid;gap:8px}
 .tkmois{font-size:22px;margin:10px 0 0}
 .tkch{border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}.tkch.arch{opacity:.8}
@@ -2065,6 +2065,7 @@ function dvSendModal(id){const d0=docById(id);if(!d0)return;const dv=d0.kind==="
     <div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" id="sd-go">Préparer le mail</button></div>`);
   p.querySelectorAll("[name=sdv]").forEach(r=>r.onchange=()=>{const sp=r.value==="sp"&&r.checked;if(!r.checked)return;const [o,m]=sdTexte(d0,sp);p.querySelector("#sd-obj").value=o;p.querySelector("#sd-msg").value=m;p.querySelector("#sd-to").value=sp?"":cl.email||""});
   p.querySelector("#sd-go").onclick=async()=>{const sp=(p.querySelector("[name=sdv]:checked")||{}).value==="sp",to=p.querySelector("#sd-to").value.trim(),cc=p.querySelector("#sd-cc").value.trim(),b=p.querySelector("#sd-go");let obj=p.querySelector("#sd-obj").value,msg=p.querySelector("#sd-msg").value;
+    {const d1=docById(id);if(!sp&&dv&&d1&&d1.statut==="brouillon"&&!d1.numero&&!await essaiOui("devis"))return} // essai en cours : le devis prendrait son numéro ici
     b.disabled=true;b.textContent="Préparation du PDF…";
     try{let d=docById(id),blob=null,name;
       if(sp){blob=(await rendreDoc({...d,sansPrix:true},true)).pdf;name="descriptif-"+pdfName(d)}
@@ -2134,6 +2135,7 @@ function vDevis(){if(GOK===false)return baseManquante("Devis et factures");
   const tete=`<div class="topline"><div><h2>Devis et factures</h2><p>Comme dans Tolteck : les documents sont rangés par mois puis par chantier. Clic sur une ligne : le document s'ouvre. Le bouton de droite change son statut.</p></div>
     <div class="tools"><button class="btn sm" data-tlkimp>Importer depuis Tolteck</button><button class="btn sm" data-dvset>Paramètres</button><button class="btn sm" data-dvxls>Export Excel...</button>
       <span class="tksplit"><button class="btn sm pri" data-dvnew="devis">Nouveau devis</button><button class="btn sm pri" data-dvnewm aria-label="Autres créations" aria-haspopup="menu">▾</button></span></div></div>
+  ${essaiTolteck()?`<div class="tkban essai">Essai en cours : c'est Tolteck qui numérote. Ici, reste sur des brouillons : l'appli te prévient avant d'attribuer un numéro. <button class="tklink" data-dvset>Changer dans Paramètres.</button></div>`:""}
   <div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="${DVUI.tab!=="mat"}" data-dvtab="docs">Devis &amp; factures</button><button class="tab" role="tab" aria-selected="${DVUI.tab==="mat"}" data-dvtab="mat">Matériaux</button></div>`;
   if(DVUI.tab==="mat")return tete+vMateriaux();
   const DM=dossiers(all),rows=dvFilter(all,I,DM),act=dvFiltreActif(),nomDe=new Map();DM.forEach(D=>D.docs.forEach(d=>nomDe.set(d.id,D)));
@@ -2207,6 +2209,15 @@ function dvExportModal(){const ck=(id,l,on=true)=>`<label class="chk"><input typ
     dlBlob(xlsxBlob("Devis et factures",rows,[20,20,12,22,34,30,38,14,12,14,14,16,14,10,16,16]),"devis-factures-"+today()+".xlsx");closeFloat();toast(plural(rows.length-1,"document exporté","documents exportés")+".")}}
 // ---- création, copie, suppression ----
 const reglDocs=()=>gid("reglage","docs")||{};
+// ---- essai de la nouvelle fenêtre (décision du 16/12/2026) : Tolteck seul numérote tant que le réglage « numerote » ne vaut pas "appli"
+// (Paramètres › Prochain numéro › « Qui numérote en ce moment »). Pendant l'essai, tout ce qui attribuerait un numéro ici passe par un avertissement
+// qui dit la conséquence ; il remplace le message « Numéro unique » et ne se masque pas. essaiOui rend false si la fenêtre est refermée sans confirmer.
+const essaiTolteck=()=>reglDocs().numerote!=="appli";
+const essaiOui=kind=>new Promise(res=>{if(!essaiTolteck())return res(true);let fini=false;const fin=v=>{if(fini)return;fini=true;clearInterval(t);res(v)};
+  const p=openModal(`<h3>Essai en cours : c'est Tolteck qui numérote</h3><p>Pendant l'essai de cette fenêtre, ${kind==="devis"?"les devis sont émis":"les factures et les avoirs sont émis"} dans Tolteck seulement. Si tu attribues un numéro ici, le même numéro pourra sortir aussi dans Tolteck.</p>
+    <p class="note">Pour essayer la fenêtre, reste sur des brouillons. Le jour de la bascule, ce message se retire dans Paramètres › « Qui numérote en ce moment ».</p>
+    <div class="acts"><button class="btn sm pri" data-x>Annuler</button><button class="btn sm dang" id="es-ok">Attribuer un numéro quand même</button></div>`),t=setInterval(()=>{if(!p.isConnected)fin(false)},200);
+  p.querySelector("#es-ok").onclick=()=>{fin(true);closeFloat()}});
 function clientDoc(cli){const k=clientsMap()[cli]||{};let c={type:/particulier/i.test(k.type||"")?"particulier":"pro",nom:k.nom||"",adresse1:k.adresse||"",adresse2:"",cp:"",ville:"",pays:"France",siren:"",siret:k.siret||"",tva:"",tel:k.tel||"",email:k.email||""};
   if(k.doc&&typeof k.doc==="object")c={...c,...k.doc}; // coordonnées complètes rangées depuis un document (voie, code postal, ville, SIREN, TVA)
   if(cli==="dmv"){for(const r of ROWS){const inf=(((EL[r.id]||{}).devisinfo||{}).H||{}).v;if(inf&&inf.client){c={...c,...inf.client};break}}}return c}
@@ -2267,6 +2278,7 @@ function dvCreerModal(key,pre={}){if(needBase())return;const all=docsAll(),D=dos
   q("#cd-ok").onclick=async()=>{const g=genre();q("#cd-ok").disabled=true;
     if(g==="devis"||g==="facture"){closeFloat();await dvCreate(baseDoc(g,dansDossier(key,all)));return}
     if(!res||res.err){q("#cd-ok").disabled=false;return}let d=P();
+    if(!d.numero&&!d.sdb&&!await essaiOui("devis"))return; // essai en cours : le devis prendrait son numéro ici
     if(!d.numero){if(d.sdb){closeFloat();openModal(`<h3>Le devis n'a pas encore de numéro</h3><p class="note">Dans le suivi SDB, génère le PDF du devis (il prend son numéro) ou clique « Envoyer ».</p><div class="acts"><button class="btn sm pri" data-dvsdb="${esc(d.chId)}">Ouvrir le devis dans le suivi SDB</button><button class="btn sm" data-x>Fermer</button></div>`);return}
       const nu=await numeroterDevis(d,all);if(!nu){q("#cd-ok").disabled=false;return}const g0=gid("doc",d.id);if(!await gput("doc",d.id,histo({...g0,numero:nu},"numero",nu))){q("#cd-ok").disabled=false;return}
       d=docById(d.id);res=facDepuis(d,docsAll(),g,pct);if(res.err){toast(res.err);q("#cd-ok").disabled=false;return}}
@@ -2378,7 +2390,7 @@ async function dvSetStatut(id,st){closeFloat();if(String(id).startsWith("sdb:"))
   if(st==="emis"){if(!d.numero)return dvFinaliser(id);return}if(d.numero)return;return ecrire({statut:st})}
 // « Numéro unique » : confirmation avant d'attribuer un numéro (même message que Tolteck), avec « Ne plus afficher ce message » (sur cet appareil)
 function dvFinaliser(id){const d=docById(id);if(!d||d.sdb)return;const go=()=>d.kind==="devis"?dvEnvoyer(id):dvEmettre(id);
-  if(d.numero||localStorage.getItem("afer.dv.numOk")==="1")return go();const an=String(d.date||today()).slice(0,4),fac=d.kind!=="devis";
+  if(d.numero)return go();if(essaiTolteck()){essaiOui(d.kind).then(ok=>{if(ok)go()});return}if(localStorage.getItem("afer.dv.numOk")==="1")return go();const an=String(d.date||today()).slice(0,4),fac=d.kind!=="devis";
   const p=openModal(`<h3>Numéro unique</h3><p>Tu es sur le point d'attribuer un numéro à ce document. La date du document étant le ${esc(fkl(d.date||today()))}, il sera numéroté en ${esc(an)}. Si tu veux qu'il soit numéroté dans une autre année, modifie d'abord la date du document.</p>
     <p class="note">${fac?"La loi impose des numéros de factures qui se suivent. ":""}Cette action est irréversible.</p><label class="chk"><input type="checkbox" id="nu-plus"> <span>Ne plus afficher ce message</span></label>
     <div class="acts"><button class="btn sm" data-x>Annuler</button><button class="btn sm pri" id="nu-ok">Attribuer un numéro</button></div>`);
@@ -2444,7 +2456,7 @@ async function plEnvoyer(id){if(plBusy)return;const d=gid("doc",id);if(!plOk({..
 async function plMaj(ids){try{const r=await plCall("etat",{ids});Object.entries(r.etats||{}).forEach(([k,v])=>(G.pennylane=G.pennylane||{})[k]=v);toast("État Pennylane à jour.")}catch(e){toast("Pennylane : "+e.message)}RENDER();docRefresh()}
 // ---- Paramètres (comme l'onglet « Devis & factures » des paramètres de Tolteck) : valeurs par défaut, numérotation, mentions, Pennylane ----
 function dvSettings(){const all=docsAll(),R=mentionsReg(),G0=reglDocs(),cf=G0.confirme,mo=G0.moyens||moyensDe(R.paiement),txt=h=>{const e=document.createElement("div");e.innerHTML=rtClean(h||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(p|div|li)>/gi,"\n");return (e.textContent||"").trim()};
-  const pd0=txt(G0.piedDevis),pf0=txt(G0.piedFacture);let moyMode="";
+  const pd0=txt(G0.piedDevis),pf0=txt(G0.piedFacture),num0=essaiTolteck()?"tolteck":"appli";let moyMode="";
   const p=openModal(`<h3>Paramètres · numérotation et mentions</h3>
   <div class="fgrp"><b>Devis et factures : valeurs par défaut des nouveaux documents</b>
     <div class="grid2"><label>Durée de validité des devis<select id="rg-val">${opts(VALIDITES.includes(G0.validite)||!G0.validite?VALIDITES:[G0.validite,...VALIDITES],G0.validite||"3 mois",false)}</select></label>
@@ -2455,6 +2467,8 @@ function dvSettings(){const all=docsAll(),R=mentionsReg(),G0=reglDocs(),cf=G0.co
     <label class="chk"><input type="checkbox" id="rg-am"${G0.autoMat!==false?" checked":""}> <span>Base de matériaux : enregistrer automatiquement les nouveaux matériaux saisis dans un document</span></label>
     <label class="chk"><input type="checkbox" id="rg-ad"${G0.autoDs!==false?" checked":""}> <span>Base de matériaux : enregistrer automatiquement les déboursés secs saisis dans un document</span></label></div>
   <div class="fgrp"><b>Prochain numéro</b>
+    <label>Qui numérote en ce moment<select id="rg-num"><option value="tolteck"${essaiTolteck()?" selected":""}>Tolteck (essai de l'appli en cours)</option><option value="appli"${essaiTolteck()?"":" selected"}>L'appli</option></select></label>
+    <span class="note">Tant que « Tolteck » est choisi, l'appli prévient avant d'attribuer un numéro. Le jour de la bascule : vérifie le dernier numéro émis dans Tolteck, règle les deux compteurs ci-dessous, puis choisis « L'appli ».</span>
     ${["devis","facture"].map(k=>`<label>${k==="devis"?"Devis · DEV-AAAA/MM-NNNN":"Factures et avoirs (même série) · FAC-AAAA-NNNN"} (dernier utilisé : ${maxUsed(k,all)||"aucun"})<input type="number" min="${maxUsed(k,all)+1}" step="1" data-dvn="${k}" placeholder="chargement…"></label>`).join("")}
     <span class="note">Un compteur par type, tous chantiers confondus. Le numéro est attribué quand le document passe « Finalisé ». On peut seulement avancer le compteur (pour reprendre une série existante), jamais reculer sous le dernier numéro utilisé. <b>Tolteck a son propre compteur : si tu numérotes des factures dans les deux outils, les mêmes numéros sortent deux fois.</b></span></div>
   <div class="fgrp"><b>Mentions des devis et factures</b><span class="note">Valeurs par défaut de tous les nouveaux documents (modèle : facture FAC-2026-0025). Un champ vidé = mention retirée du PDF. Chaque document peut aussi avoir ses propres mentions (crayon « Mentions légales » du document). Les factures déjà finalisées ne changent pas.</span>
@@ -2477,6 +2491,7 @@ function dvSettings(){const all=docsAll(),R=mentionsReg(),G0=reglDocs(),cf=G0.co
       const S0=(data&&data.valeur)||{},S1={...S0,paiement:v("paiement"),mentions:{...(S0.mentions||{}),...Object.fromEntries(SDB_MENT.map(k=>[k,v(k)]))}};
       const {error}=await C.from("parametres").upsert({cle:"devis_reglages",valeur:S1,maj_le:new Date().toISOString()});if(error){toast("Réglages pas enregistrés : "+error.message);return}PAR.devis_reglages=S1}
     const G1={...(gid("reglage","docs")||{}),penalites:v("penalites"),indemnite:v("indemnite"),escompte:v("escompte"),confirme:p.querySelector("#mn-ok").checked,validite:p.querySelector("#rg-val").value,delai:p.querySelector("#rg-del").value,autoMat:p.querySelector("#rg-am").checked,autoDs:p.querySelector("#rg-ad").checked};
+    {const nv=p.querySelector("#rg-num").value;if(nv!==num0)G1.numerote=nv} // écrit seulement s'il a été changé ici : des Paramètres restés ouverts sur un autre appareil ne remettent pas l'ancien choix
     if(moyMode==="cases")G1.moyens=lireMoy();else if(moyMode==="texte")delete G1.moyens;
     const pd=p.querySelector("#rg-pd").value.trim(),pf=p.querySelector("#rg-pf").value.trim();if(pd!==pd0)G1.piedDevis=esc(pd).replace(/\n/g,"<br>");if(pf!==pf0)G1.piedFacture=esc(pf).replace(/\n/g,"<br>");
     closeFloat();await gput("reglage","docs",G1);toast("Réglages enregistrés.")}
